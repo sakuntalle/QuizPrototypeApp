@@ -24,8 +24,8 @@ localhost, so the server and both clients run on the same machine.
 | `QuizServer/` | The server app, its CMake file, and `QuizDB/` (the questions) |
 | `QuizClient/` | The client app and its CMake file |
 | `CommLayer/` | Networking and messages shared by both apps (Boost.Asio, Boost.Serialization) |
-| `DatabaseLayer/` | SQLite access used by the server |
-| `External/` | Third-party code: CppSQLite3 (SQLite and Boost are downloaded by the build) |
+| `DatabaseLayer/` | SQLite access used by the server, through a small wrapper around the SQLite C API |
+| `cmake/` | Build scripts that download SQLite and Boost |
 | `UnitTests/`, `AutomationTests/` | Placeholders; no tests yet |
 
 ## Building
@@ -98,11 +98,7 @@ The server rebuilds `Quiz.db` from this file every time it starts.
 
 ## Third-party code
 
-| Component | Location | License |
-| --- | --- | --- |
-| CppSQLite3, by Rob Groves | `External/CppSQLite3/` | Permissive license, see `External/CppSQLite3/LICENSE.txt` |
-
-The build also downloads these, which are not part of this repository:
+This repository contains no third-party code. The build downloads these:
 
 | Component | License |
 | --- | --- |
@@ -111,5 +107,4 @@ The build also downloads these, which are not part of this repository:
 
 ## License
 
-The code in this repository, apart from the third-party code above, is
-released under the BSD 3-Clause License. See [LICENSE](LICENSE).
+The code in this repository is released under the BSD 3-Clause License. See [LICENSE](LICENSE).

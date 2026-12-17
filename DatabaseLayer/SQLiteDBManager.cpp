@@ -25,9 +25,9 @@ bool SQLiteDBManager::CreateDB()
 	{
 		mSQLiteDB.open(SQLITE_DB_PATH);
 
-		mSQLiteDB.execDML("begin transaction;");
-		mSQLiteDB.execDML("drop table Questions");
-		mSQLiteDB.execDML("create table Questions(ID integer primary key, \
+		mSQLiteDB.exec("begin transaction;");
+		mSQLiteDB.exec("drop table if exists Questions;");
+		mSQLiteDB.exec("create table Questions(ID integer primary key, \
 				   							Text char(40), \
 											Option0 char(20), \
 											Option1 char(20), \
@@ -36,15 +36,15 @@ bool SQLiteDBManager::CreateDB()
 											AnswerIdx int \
 											); ");
 		
-		mSQLiteDB.execDML("commit transaction;");
+		mSQLiteDB.exec("commit transaction;");
 
 		PopulateDB();
 
 		return true;
 	}
-	catch (CppSQLite3Exception& e)
+	catch (const SQLiteError& e)
 	{
-		std::cerr << e.errorCode() << ":" << e.errorMessage() << std::endl;
+		std::cerr << e.code() << ":" << e.what() << std::endl;
 		ASSERT(false);
 		return false;
 	}
@@ -56,7 +56,9 @@ bool SQLiteDBManager::PopulateDB()
 	{
 		std::ifstream qFile(QUESTIONS_PATH);
 
-		mSQLiteDB.execDML("begin transaction;");
+		mSQLiteDB.exec("begin transaction;");
+
+		SQLiteStatement insert(mSQLiteDB, "insert into Questions (Text, Option0, Option1, Option2, Option3, AnswerIdx) values (?, ?, ?, ?, ?, ?);");
 		std::string line;
 
 		while (std::getline(qFile, line))
@@ -66,20 +68,23 @@ bool SQLiteDBManager::PopulateDB()
 
 			ASSERT(strQuestionItems.size() == COLUMN_NO);
 
-			CppSQLite3Buffer bufSQL;
-			bufSQL.format("insert into Questions (Text, Option0, Option1, Option2, Option3, AnswerIdx) values (%Q, %Q, %Q, %Q, %Q, %d);", strQuestionItems[0].c_str(), strQuestionItems[1].c_str(), strQuestionItems[2].c_str(), strQuestionItems[3].c_str(), strQuestionItems[4].c_str(), atoi(strQuestionItems[5].c_str()));
-
-			int nRows = mSQLiteDB.execDML(bufSQL);
-			ASSERT(nRows == 1);
+			insert.reset();
+			for (int nColumn = 0; nColumn < 5; nColumn++)
+			{
+				insert.bind(nColumn + 1, strQuestionItems[nColumn]);
+			}
+			insert.bind(6, atoi(strQuestionItems[5].c_str()));
+			insert.step();
+			ASSERT(mSQLiteDB.changes() == 1);
 		}
 
-		mSQLiteDB.execDML("commit transaction;");
+		mSQLiteDB.exec("commit transaction;");
 		return true;
 
 	}
-	catch (CppSQLite3Exception& e)
+	catch (const SQLiteError& e)
 	{
-		std::cerr << e.errorCode() << ":" << e.errorMessage() << std::endl;
+		std::cerr << e.code() << ":" << e.what() << std::endl;
 		ASSERT(false);
 		return false;
 	}
@@ -93,25 +98,23 @@ bool SQLiteDBManager::GetQuestions(QuestionsMap& questions)
 	{
 		mSQLiteDB.open(SQLITE_DB_PATH);
 
-		size_t queryResSize = mSQLiteDB.execScalar("select count(*) from Questions;");
+		size_t queryResSize = mSQLiteDB.queryInt("select count(*) from Questions;");
 
-		CppSQLite3Query query = mSQLiteDB.execQuery("select * from Questions;");
-		
+		SQLiteStatement query(mSQLiteDB, "select * from Questions;");
+
 		questions.clear();
 		questions.reserve(queryResSize);
 
-		for (size_t idx = 0; idx < queryResSize; idx++)
+		while (query.step())
 		{
-			int i = query.getIntField(0);
-			questions.emplace(query.getIntField(0), QuestionItem(query.fieldValue(1), query.fieldValue(2), query.fieldValue(3), query.fieldValue(4), query.fieldValue(5), query.getIntField(6)));
-			query.nextRow();
+			questions.emplace(query.columnInt(0), QuestionItem(query.columnText(1).c_str(), query.columnText(2).c_str(), query.columnText(3).c_str(), query.columnText(4).c_str(), query.columnText(5).c_str(), query.columnInt(6)));
 		}
 	
 		return true;
 	}
-	catch (CppSQLite3Exception& e)
+	catch (const SQLiteError& e)
 	{
-		std::cerr << e.errorCode() << ":" << e.errorMessage() << std::endl;
+		std::cerr << e.code() << ":" << e.what() << std::endl;
 		ASSERT(false);
 		return false;
 	}

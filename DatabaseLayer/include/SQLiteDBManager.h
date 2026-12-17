@@ -4,7 +4,7 @@
 
 #include "DBManagerBase.h"
 #include "CommonIncludes.h"
-#include "CppSQLite3.h"
+#include "SQLiteDatabase.h"
 
 class SQLiteDBManager : public DBManagerBase
 {
@@ -24,7 +24,7 @@ public:
 
 	// Members
 private:
-	CppSQLite3DB mSQLiteDB;
+	SQLiteDatabase mSQLiteDB;
 };
 
 #endif // SQLiteDBManager_h__
