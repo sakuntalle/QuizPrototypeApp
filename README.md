@@ -25,14 +25,13 @@ localhost, so the server and both clients run on the same machine.
 | `QuizClient/` | The client app and its CMake file |
 | `CommLayer/` | Networking and messages shared by both apps (Boost.Asio, Boost.Serialization) |
 | `DatabaseLayer/` | SQLite access used by the server |
-| `External/` | Third-party code: Boost headers, SQLite, CppSQLite3 |
+| `External/` | Third-party code: SQLite and CppSQLite3 (Boost is downloaded separately) |
 | `UnitTests/`, `AutomationTests/` | Placeholders; no tests yet |
 
 ## Building
 
 The project builds on Windows only, with MSVC, as 32-bit. It was written for
-Visual Studio 2013 (toolset v120), and the bundled Boost 1.60 and SQLite
-binaries target that setup.
+Visual Studio 2013 (toolset v120) and Boost 1.60.
 
 > The CMake build replaced the original Visual Studio 2013 solutions and has
 > not yet been tested on Windows. Reports and fixes are welcome.
@@ -43,22 +42,23 @@ You need:
   toolset installed
 - CMake 3.16 or later
 - The [Boost 1.60.0](https://www.boost.org/users/history/version_1_60_0.html)
-  source release, to build the Boost libraries once
+  source release
 
-### 1. Build the Boost libraries
+### 1. Get and build Boost
 
-The Boost headers are in the repository, but the compiled libraries are not.
-In a Developer Command Prompt for VS 2013, from the unpacked Boost 1.60.0
-source folder:
+Boost is not included in this repository. Unpack the Boost 1.60.0 source
+release to `External\boost_1_60_0` (git ignores that folder), so that
+`External\boost_1_60_0\boost\version.hpp` exists. Then, in a Developer
+Command Prompt for VS 2013, build the libraries the apps use:
 
 ```bat
+cd External\boost_1_60_0
 bootstrap.bat
 b2 toolset=msvc-12.0 address-model=32 link=static runtime-link=shared threading=multi variant=debug,release --with-system --with-serialization --with-date_time --with-regex stage
 ```
 
-Then copy its `stage\lib` folder to `External\boost_1_60_0\stage\lib` in this
-repository, or pass `-DQUIZ_BOOST_LIBRARYDIR=<boost source folder>\stage\lib`
-in the next step.
+Boost can also live elsewhere: pass `-DQUIZ_BOOST_ROOT=<boost folder>` in the
+next step.
 
 ### 2. Build the apps
 
@@ -69,12 +69,12 @@ cmake -S . -B build -A Win32 -T v120
 cmake --build build --config Debug
 ```
 
-The executables are written to `build\bin\Debug\` (or `Release\`). The build
-copies `sqlite3.dll` next to the server and the question files to
-`build\bin\QuizDB\`, where the server looks for them.
+The executables are written to `build\bin\Debug\` (or `Release\`). SQLite is
+compiled from source into the server, and the build copies the question files
+to `build\bin\QuizDB\`, where the server looks for them.
 
-To use another Boost version, set `QUIZ_BOOST_ROOT` (headers) and
-`QUIZ_BOOST_LIBRARYDIR` (compiled libraries) when configuring.
+If the compiled Boost libraries are not in `<boost folder>\stage\lib`, set
+`QUIZ_BOOST_LIBRARYDIR` to their folder when configuring.
 
 ## Questions
 
@@ -91,9 +91,11 @@ The server rebuilds `Quiz.db` from this file every time it starts.
 
 | Component | Location | License |
 | --- | --- | --- |
-| [Boost](https://www.boost.org/) 1.60.0 (headers only) | `External/boost_1_60_0/` | Boost Software License 1.0, see `External/boost_1_60_0/LICENSE_1_0.txt` |
-| [SQLite](https://www.sqlite.org/) 3.13.0 (source and 32-bit DLL) | `External/Sqlite/` | Public domain |
+| [SQLite](https://www.sqlite.org/) 3.13.0 (source) | `External/Sqlite/` | Public domain |
 | CppSQLite3, by Rob Groves | `External/Sqlite/Include/CppSQLite3.h`, `External/Sqlite/source/CppSQLite3.cpp` | Permissive license, stated at the top of both files |
+
+The apps also use [Boost](https://www.boost.org/) 1.60.0 (Boost Software
+License 1.0), which you download separately and is not part of this repository.
 
 ## License
 

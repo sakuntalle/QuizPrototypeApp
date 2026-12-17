@@ -28,5 +28,5 @@ CMakeUserPresets.json
 *.tlog
 *.log
 
-# Compiled Boost libraries (built locally with b2, see CMakeLists.txt)
-/External/boost_1_60_0/stage/
+# Boost 1.60.0, downloaded and built locally (see README.md)
+/External/boost_1_60_0/

@@ -12,6 +12,7 @@ add_executable(QuizClient WIN32
     ${APP_DIR}/stdafx.h
     ${APP_DIR}/targetver.h
     ${APP_DIR}/QuizClient.rc
+    ${APP_DIR}/res/QuizClient.manifest
 
     ${COMM_DIR}/source/CommBase.cpp
     ${COMM_DIR}/source/CommClient.cpp

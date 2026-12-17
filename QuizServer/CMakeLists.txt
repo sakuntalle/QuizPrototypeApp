@@ -16,6 +16,7 @@ add_executable(QuizServer WIN32
     ${APP_DIR}/stdafx.h
     ${APP_DIR}/targetver.h
     ${APP_DIR}/QuizServer.rc
+    ${APP_DIR}/res/QuizServer.manifest
 
     ${COMM_DIR}/source/CommBase.cpp
     ${COMM_DIR}/source/CommHandler.cpp
@@ -66,19 +67,17 @@ target_include_directories(QuizServer PRIVATE
 target_compile_definitions(QuizServer PRIVATE _SCL_SECURE_NO_WARNINGS)
 target_compile_options(QuizServer PRIVATE /wd4005)
 
-target_link_libraries(QuizServer PRIVATE ${SQLITE_DIR}/sqlite3.lib)
+target_link_libraries(QuizServer PRIVATE quiz_sqlite3)
 
-# The server needs sqlite3.dll next to it, and opens ..\QuizDB\Quiz.db relative
-# to its working directory, so put both where the executable can find them.
+# The server opens ..\QuizDB\Quiz.db relative to its working directory, so
+# put the question files where the executable can find them.
 add_custom_command(TARGET QuizServer POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${SQLITE_DIR}/sqlite3.dll" "$<TARGET_FILE_DIR:QuizServer>"
     COMMAND ${CMAKE_COMMAND} -E make_directory
         "$<TARGET_FILE_DIR:QuizServer>/../QuizDB"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/QuizDB/Quiz.db"
         "${CMAKE_CURRENT_SOURCE_DIR}/QuizDB/Questions.txt"
         "$<TARGET_FILE_DIR:QuizServer>/../QuizDB"
-    COMMENT "Copying sqlite3.dll and the quiz database next to QuizServer"
+    COMMENT "Copying the quiz database next to QuizServer"
     VERBATIM
 )
