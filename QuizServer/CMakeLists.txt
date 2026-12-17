@@ -1,7 +1,7 @@
 set(APP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/QuizServer")
 set(COMM_DIR "${PROJECT_SOURCE_DIR}/CommLayer")
 set(DB_DIR "${PROJECT_SOURCE_DIR}/DatabaseLayer")
-set(SQLITE_DIR "${QUIZ_EXTERNAL_DIR}/Sqlite")
+set(CPPSQLITE_DIR "${QUIZ_EXTERNAL_DIR}/CppSQLite3")
 
 # The CommLayer and DatabaseLayer sources include this app's stdafx.h (MFC)
 # and GamesManager.h, so they are compiled into the app, not into a library.
@@ -46,14 +46,14 @@ add_executable(QuizServer WIN32
     ${DB_DIR}/include/DBManagerBase.h
     ${DB_DIR}/include/SQLiteDBManager.h
 
-    ${SQLITE_DIR}/source/CppSQLite3.cpp
-    ${SQLITE_DIR}/Include/CppSQLite3.h
+    ${CPPSQLITE_DIR}/CppSQLite3.cpp
+    ${CPPSQLITE_DIR}/CppSQLite3.h
 )
 
 source_group("App" REGULAR_EXPRESSION "^${APP_DIR}/")
 source_group("CommLayer" REGULAR_EXPRESSION "^${COMM_DIR}/")
 source_group("DatabaseLayer" REGULAR_EXPRESSION "^${DB_DIR}/")
-source_group("External" REGULAR_EXPRESSION "^${SQLITE_DIR}/")
+source_group("External" REGULAR_EXPRESSION "^${CPPSQLITE_DIR}/")
 
 quiz_configure_mfc_app(QuizServer)
 
@@ -61,7 +61,7 @@ target_include_directories(QuizServer PRIVATE
     ${APP_DIR}
     ${COMM_DIR}/include
     ${DB_DIR}/include
-    ${SQLITE_DIR}/Include
+    ${CPPSQLITE_DIR}
 )
 
 target_compile_definitions(QuizServer PRIVATE _SCL_SECURE_NO_WARNINGS)

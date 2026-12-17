@@ -25,7 +25,7 @@ localhost, so the server and both clients run on the same machine.
 | `QuizClient/` | The client app and its CMake file |
 | `CommLayer/` | Networking and messages shared by both apps (Boost.Asio, Boost.Serialization) |
 | `DatabaseLayer/` | SQLite access used by the server |
-| `External/` | Third-party code: SQLite and CppSQLite3 (Boost is downloaded separately) |
+| `External/` | Third-party code: CppSQLite3 (SQLite and Boost are downloaded by the build) |
 | `UnitTests/`, `AutomationTests/` | Placeholders; no tests yet |
 
 ## Building
@@ -41,8 +41,8 @@ You need:
 - Windows, with Visual Studio 2013 or a later Visual Studio that has the v120
   toolset installed
 - CMake 3.18 or later
-- An internet connection for the first configure, unless you provide Boost
-  yourself (see below)
+- An internet connection for the first configure, which downloads SQLite and
+  Boost (see below)
 
 From the repository root:
 
@@ -51,9 +51,17 @@ cmake -S . -B build -A Win32 -T v120
 cmake --build build --config Debug
 ```
 
-The executables are written to `build\bin\Debug\` (or `Release\`). SQLite is
-compiled from source into the server, and the build copies the question files
-to `build\bin\QuizDB\`, where the server looks for them.
+The executables are written to `build\bin\Debug\` (or `Release\`). The build
+copies the question files to `build\bin\QuizDB\`, where the server looks for
+them.
+
+### SQLite
+
+SQLite is not included in this repository. The first time you configure a
+build folder, CMake downloads the SQLite 3.13.0 amalgamation (2 MB, checked
+against a pinned SHA-256) from sqlite.org into `build\_deps\sqlite\` and
+compiles it into the server. To use a copy you already have, pass
+`-DQUIZ_SQLITE_DIR=<folder with sqlite3.c and sqlite3.h>`.
 
 ### Boost
 
@@ -92,11 +100,14 @@ The server rebuilds `Quiz.db` from this file every time it starts.
 
 | Component | Location | License |
 | --- | --- | --- |
-| [SQLite](https://www.sqlite.org/) 3.13.0 (source) | `External/Sqlite/` | Public domain |
-| CppSQLite3, by Rob Groves | `External/Sqlite/Include/CppSQLite3.h`, `External/Sqlite/source/CppSQLite3.cpp` | Permissive license, stated at the top of both files |
+| CppSQLite3, by Rob Groves | `External/CppSQLite3/` | Permissive license, see `External/CppSQLite3/LICENSE.txt` |
 
-The apps also use [Boost](https://www.boost.org/) 1.60.0 (Boost Software
-License 1.0), which you download separately and is not part of this repository.
+The build also downloads these, which are not part of this repository:
+
+| Component | License |
+| --- | --- |
+| [SQLite](https://www.sqlite.org/) 3.13.0 | Public domain |
+| [Boost](https://www.boost.org/) 1.60.0 | Boost Software License 1.0 |
 
 ## License
 

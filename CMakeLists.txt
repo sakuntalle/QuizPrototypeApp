@@ -10,6 +10,10 @@
 #
 # The executables end up in build/bin/<Config>/.
 #
+# SQLite 3.13.0 is not kept in this repository either: the first configure
+# downloads it into the build tree (see cmake/QuizFetchSqlite.cmake), unless
+# QUIZ_SQLITE_DIR points at a folder with sqlite3.c and sqlite3.h.
+#
 # Boost 1.60.0 is not kept in this repository. If it is not in
 # External/boost_1_60_0 (ignored by git) or wherever QUIZ_BOOST_ROOT points,
 # the first configure downloads it into the build tree and builds the
@@ -72,9 +76,21 @@ if(NOT MSVC_VERSION EQUAL 1800)
         "build or link, configure with -T v120 or use a newer Boost.")
 endif()
 
-# SQLite, compiled from its bundled source into a static library.
-add_library(quiz_sqlite3 STATIC "${QUIZ_EXTERNAL_DIR}/Sqlite/source/sqlite3.c")
-target_include_directories(quiz_sqlite3 PUBLIC "${QUIZ_EXTERNAL_DIR}/Sqlite/Include")
+# SQLite 3.13.0, compiled from its amalgamation into a static library. It is
+# downloaded into the build tree unless QUIZ_SQLITE_DIR points at a folder
+# that already has sqlite3.c and sqlite3.h.
+set(QUIZ_SQLITE_DIR ""
+    CACHE PATH "Folder with the SQLite amalgamation; empty to download it")
+if(NOT QUIZ_SQLITE_DIR)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/QuizFetchSqlite.cmake")
+    quiz_fetch_sqlite()
+endif()
+if(NOT EXISTS "${QUIZ_SQLITE_DIR}/sqlite3.c")
+    message(FATAL_ERROR "sqlite3.c not found in ${QUIZ_SQLITE_DIR}.")
+endif()
+
+add_library(quiz_sqlite3 STATIC "${QUIZ_SQLITE_DIR}/sqlite3.c")
+target_include_directories(quiz_sqlite3 PUBLIC "${QUIZ_SQLITE_DIR}")
 
 # Use MFC as a shared DLL, as the original Visual Studio projects did.
 set(CMAKE_MFC_FLAG 2)
