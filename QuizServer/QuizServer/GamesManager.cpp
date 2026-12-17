@@ -100,7 +100,7 @@ void GamesManager::SetNewQuestion(std::shared_ptr<Game> spGame)
 	{
 		std::vector<unsigned int>::iterator it;
 		
-		//make sure not to send the same question again
+		// skip questions already asked in this game
 		do 
 		{
 			pickedQuestionID = rand() % nQuestionsTotalNo;
