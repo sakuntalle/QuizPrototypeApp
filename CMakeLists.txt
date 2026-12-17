@@ -3,28 +3,21 @@
 # Windows only for now: both apps use MFC. The code was written for Visual
 # Studio 2013 (toolset v120) as a 32-bit build.
 #
-# Boost 1.60.0 is not kept in this repository. Download its source release
-# from boost.org, unpack it to External/boost_1_60_0 (ignored by git), and
-# build the libraries the apps link against once, in a Developer Command
-# Prompt for VS 2013:
-#
-#   cd External\boost_1_60_0
-#   bootstrap.bat
-#   b2 toolset=msvc-12.0 address-model=32 link=static runtime-link=shared
-#      threading=multi variant=debug,release --with-system
-#      --with-serialization --with-date_time --with-regex stage
-#
-# Then build the apps, out of the source tree:
+# Build from a Developer Command Prompt, out of the source tree:
 #
 #   cmake -S . -B build -A Win32 -T v120
 #   cmake --build build --config Debug
 #
 # The executables end up in build/bin/<Config>/.
 #
-# To use Boost from somewhere else, set QUIZ_BOOST_ROOT (the folder with the
-# boost/ headers) and, if needed, QUIZ_BOOST_LIBRARYDIR (compiled libraries).
+# Boost 1.60.0 is not kept in this repository. If it is not in
+# External/boost_1_60_0 (ignored by git) or wherever QUIZ_BOOST_ROOT points,
+# the first configure downloads it into the build tree and builds the
+# libraries the apps need (see cmake/QuizFetchBoost.cmake). That takes a few
+# minutes; later configures reuse it. Turn QUIZ_FETCH_BOOST off to stop the
+# download and use only a Boost you provide.
 
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.18)
 
 project(QuizApp LANGUAGES CXX)
 
@@ -46,22 +39,28 @@ set(QUIZ_EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External")
 
 set(QUIZ_BOOST_ROOT "${QUIZ_EXTERNAL_DIR}/boost_1_60_0"
     CACHE PATH "Boost root directory (contains the boost/ headers folder)")
-set(QUIZ_BOOST_LIBRARYDIR "${QUIZ_BOOST_ROOT}/stage/lib"
-    CACHE PATH "Directory containing the compiled Boost libraries")
+option(QUIZ_FETCH_BOOST
+    "Download and build Boost 1.60.0 if QUIZ_BOOST_ROOT has no Boost" ON)
 
-if(NOT EXISTS "${QUIZ_BOOST_ROOT}/boost/version.hpp")
+if(EXISTS "${QUIZ_BOOST_ROOT}/boost/version.hpp")
+    set(QUIZ_BOOST_LIBRARYDIR "${QUIZ_BOOST_ROOT}/stage/lib"
+        CACHE PATH "Directory containing the compiled Boost libraries")
+elseif(QUIZ_FETCH_BOOST)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/QuizFetchBoost.cmake")
+    quiz_fetch_boost()
+else()
     message(FATAL_ERROR
-        "Boost headers not found in ${QUIZ_BOOST_ROOT}. Unpack the Boost "
-        "1.60.0 source release there, as described at the top of "
-        "CMakeLists.txt, or set QUIZ_BOOST_ROOT to where Boost is.")
+        "Boost headers not found in ${QUIZ_BOOST_ROOT}. Set QUIZ_BOOST_ROOT "
+        "to a Boost 1.60.0 folder, or turn QUIZ_FETCH_BOOST on to download "
+        "and build it automatically.")
 endif()
 
 file(GLOB QUIZ_BOOST_SYSTEM_LIBS "${QUIZ_BOOST_LIBRARYDIR}/libboost_system-*.lib")
 if(NOT QUIZ_BOOST_SYSTEM_LIBS)
     message(FATAL_ERROR
         "No compiled Boost libraries found in ${QUIZ_BOOST_LIBRARYDIR}. "
-        "Build them with b2 as described at the top of CMakeLists.txt, or set "
-        "QUIZ_BOOST_LIBRARYDIR to where they are.")
+        "Build them with b2 (see cmake/QuizFetchBoost.cmake for the "
+        "command), or set QUIZ_BOOST_LIBRARYDIR to where they are.")
 endif()
 
 # Boost 1.60 predates Visual Studio 2017 and names its libraries after the

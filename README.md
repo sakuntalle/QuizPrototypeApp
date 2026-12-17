@@ -40,27 +40,9 @@ You need:
 
 - Windows, with Visual Studio 2013 or a later Visual Studio that has the v120
   toolset installed
-- CMake 3.16 or later
-- The [Boost 1.60.0](https://www.boost.org/users/history/version_1_60_0.html)
-  source release
-
-### 1. Get and build Boost
-
-Boost is not included in this repository. Unpack the Boost 1.60.0 source
-release to `External\boost_1_60_0` (git ignores that folder), so that
-`External\boost_1_60_0\boost\version.hpp` exists. Then, in a Developer
-Command Prompt for VS 2013, build the libraries the apps use:
-
-```bat
-cd External\boost_1_60_0
-bootstrap.bat
-b2 toolset=msvc-12.0 address-model=32 link=static runtime-link=shared threading=multi variant=debug,release --with-system --with-serialization --with-date_time --with-regex stage
-```
-
-Boost can also live elsewhere: pass `-DQUIZ_BOOST_ROOT=<boost folder>` in the
-next step.
-
-### 2. Build the apps
+- CMake 3.18 or later
+- An internet connection for the first configure, unless you provide Boost
+  yourself (see below)
 
 From the repository root:
 
@@ -73,8 +55,27 @@ The executables are written to `build\bin\Debug\` (or `Release\`). SQLite is
 compiled from source into the server, and the build copies the question files
 to `build\bin\QuizDB\`, where the server looks for them.
 
-If the compiled Boost libraries are not in `<boost folder>\stage\lib`, set
-`QUIZ_BOOST_LIBRARYDIR` to their folder when configuring.
+### Boost
+
+Boost 1.60.0 is not included in this repository. The first time you configure
+a build folder, CMake downloads the Boost 1.60.0 source release (71 MB, checked
+against its official SHA-256), and builds the four libraries the apps use:
+system, serialization, date_time and regex. This takes a few minutes and
+happens once per build folder. The download and its build stay in
+`build\_deps\boost\`.
+
+To use a Boost you already have instead, unpack it to `External\boost_1_60_0`
+(git ignores that folder) or pass `-DQUIZ_BOOST_ROOT=<boost folder>`, with its
+compiled libraries in `<boost folder>\stage\lib` (or set
+`QUIZ_BOOST_LIBRARYDIR`). To build those libraries yourself:
+
+```bat
+cd <boost folder>
+bootstrap.bat
+b2 toolset=msvc-12.0 address-model=32 link=static runtime-link=shared threading=multi variant=debug,release --with-system --with-serialization --with-date_time --with-regex stage
+```
+
+Pass `-DQUIZ_FETCH_BOOST=OFF` to turn off the automatic download.
 
 ## Questions
 
