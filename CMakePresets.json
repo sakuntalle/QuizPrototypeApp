@@ -30,15 +30,18 @@
     "buildPresets": [
         {
             "name": "debug",
-            "configurePreset": "debug"
+            "configurePreset": "debug",
+            "configuration": "Debug"
         },
         {
             "name": "sanitize",
-            "configurePreset": "sanitize"
+            "configurePreset": "sanitize",
+            "configuration": "Debug"
         },
         {
             "name": "sanitize-threads",
-            "configurePreset": "sanitize-threads"
+            "configurePreset": "sanitize-threads",
+            "configuration": "Debug"
         }
     ],
     "testPresets": [
@@ -47,21 +50,24 @@
             "configurePreset": "debug",
             "output": {
                 "outputOnFailure": true
-            }
+            },
+            "configuration": "Debug"
         },
         {
             "name": "sanitize",
             "configurePreset": "sanitize",
             "output": {
                 "outputOnFailure": true
-            }
+            },
+            "configuration": "Debug"
         },
         {
             "name": "sanitize-threads",
             "configurePreset": "sanitize-threads",
             "output": {
                 "outputOnFailure": true
-            }
+            },
+            "configuration": "Debug"
         }
     ]
 }

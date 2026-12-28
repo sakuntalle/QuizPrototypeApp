@@ -6,6 +6,7 @@
 #include <chrono>
 #include <string>
 #include <thread>
+#include <tuple>
 
 using namespace quiz::protocol;
 using namespace std::chrono_literals;
@@ -32,7 +33,9 @@ namespace
 		asio::io_context context;
 		asio::ip::tcp::socket socket(context);
 		socket.connect({asio::ip::address_v4::loopback(), server.Port()});
-		asio::write(socket, asio::buffer(bytes));
+		// Fails if the server closes the connection before it has read all.
+		boost::system::error_code ignored;
+		asio::write(socket, asio::buffer(bytes), ignored);
 
 		std::string response;
 		bool closed = false;
