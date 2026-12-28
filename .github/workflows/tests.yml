@@ -51,7 +51,7 @@ jobs:
         run: ctest --preset ${{ matrix.preset }}
 
   web:
-    name: Web (messages only)
+    name: Web
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -59,6 +59,16 @@ jobs:
       EMSCRIPTEN_VERSION: 5.0.5
     steps:
       - uses: actions/checkout@v7
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.1
+          target: wasm
+          arch: wasm_singlethread
+          modules: qtwebsockets
+          cache: true
+          # As above.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
       - name: Install Emscripten
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
@@ -67,8 +77,56 @@ jobs:
       - name: Configure
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=MinSizeRel -DQUIZ_BUILD_CLIENT=OFF
+          cmake --preset web -DCMAKE_TOOLCHAIN_FILE="$QT_ROOT_DIR/lib/cmake/Qt6/qt.toolchain.cmake"
       - name: Build
-        run: cmake --build build/web --parallel 4
+        run: cmake --build --preset web --parallel 4
       - name: Test
-        run: ctest --test-dir build/web --output-on-failure
+        run: ctest --preset web
+      - name: Keep the web client for the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-client
+          path: build/web/client/site
+          if-no-files-found: error
+
+  together:
+    name: Desktop and web together
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the web client
+        uses: actions/download-artifact@v4
+        with:
+          name: web-client
+          path: web-client
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.1
+          modules: qtwebsockets
+          cache: true
+          # As above.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
+      - name: Install the browsers
+        working-directory: tests/e2e/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+      - name: Configure
+        run: cmake --preset debug -DQUIZ_WEB_CLIENT="$PWD/web-client"
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
+      - name: Build
+        run: cmake --build --preset debug --parallel 4 --target EndToEndTests
+      - name: Test with Chrome's engine
+        run: ctest --preset debug --parallel 3 --no-tests=error --tests-regex '^EndToEnd/'
+        env:
+          QUIZ_BROWSER: chromium
+      - name: Test with Safari's engine
+        # Also when the other one fails.
+        if: success() || failure()
+        run: ctest --preset debug --parallel 3 --no-tests=error --tests-regex '^EndToEnd/.*Web'
+        env:
+          QUIZ_BROWSER: webkit

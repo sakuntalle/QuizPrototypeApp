@@ -6,5 +6,7 @@
 /out/
 CMakeUserPresets.json
 
+node_modules/
+
 # Created by the server in the folder it is started from
 /quiz.db*

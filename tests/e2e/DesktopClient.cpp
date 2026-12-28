@@ -53,13 +53,6 @@ DesktopClient::DesktopClient()
 	}
 }
 
-void DesktopClient::ConnectTo(const QString& address, const QString& name)
-{
-	Type("Your name", name);
-	Type("Server", address);
-	Click("Connect");
-}
-
 void DesktopClient::Type(const QString& label, const QString& text)
 {
 	const QQuickItem& field = WaitFor([&](const QQuickItem& item)
@@ -97,15 +90,15 @@ void DesktopClient::Click(const QString& button)
 	ClickOn(WaitFor([&](const QQuickItem& item) { return IsButton(item, button) && item.isEnabled(); }, "the button " + button));
 }
 
-bool DesktopClient::Shows(const QString& text)
+bool DesktopClient::Shows(const QString& text, std::chrono::milliseconds patience)
 {
 	return QTest::qWaitFor([&]
 	{
 		return Find([&](const QQuickItem& item) { return item.property("text").toString().contains(text); }) != nullptr;
-	});
+	}, QDeadlineTimer(patience));
 }
 
-bool DesktopClient::CanClick(const QString& button) const
+bool DesktopClient::CanClick(const QString& button)
 {
 	return Find([&](const QQuickItem& item) { return IsButton(item, button) && item.isEnabled(); }) != nullptr;
 }
@@ -124,7 +117,7 @@ void DesktopClient::Screenshot(const QString& name)
 	if (!folder.isEmpty())
 	{
 		QTest::qWait(100);
-		m_window->grabWindow().save(QDir(folder).filePath(name + ".png"));
+		m_window->grabWindow().save(QDir(folder).filePath(name + "-desktop.png"));
 	}
 }
 

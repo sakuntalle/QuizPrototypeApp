@@ -5,6 +5,7 @@ FocusScope {
     id: root
 
     required property GameClient client
+    required property string defaultServer
 
     function connectToServer() {
         root.client.connectToServer(serverField.text, nameField.text)
@@ -20,18 +21,16 @@ FocusScope {
             Layout.bottomMargin: 6
             spacing: 4
 
-            Text {
+            QuizText {
                 text: qsTr("Quiz")
-                color: Theme.text
                 font.pixelSize: 32
                 font.weight: Font.Bold
             }
-            Text {
+            QuizText {
                 Layout.fillWidth: true
                 text: qsTr("Play against someone else, live.")
                 color: Theme.mutedText
                 font.pixelSize: 15
-                wrapMode: Text.Wrap
             }
         }
 
@@ -50,7 +49,7 @@ FocusScope {
 
             Layout.fillWidth: true
             label: qsTr("Server")
-            text: "localhost"
+            text: root.defaultServer
             onAccepted: root.connectToServer()
         }
 
@@ -61,7 +60,7 @@ FocusScope {
             radius: Theme.radius
             color: Theme.wrongSurface
 
-            Text {
+            QuizText {
                 id: problemText
 
                 anchors.verticalCenter: parent.verticalCenter
@@ -70,7 +69,6 @@ FocusScope {
                 text: root.client.problem
                 color: Theme.wrong
                 font.pixelSize: 14
-                wrapMode: Text.Wrap
             }
         }
 

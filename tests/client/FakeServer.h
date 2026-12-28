@@ -3,6 +3,7 @@
 #include "protocol/Messages.h"
 
 #include <QHostAddress>
+#include <QList>
 #include <QStringList>
 #include <QTest>
 #include <QWebSocket>
@@ -21,6 +22,15 @@ public:
 		{
 			throw std::runtime_error("the fake server can't listen");
 		}
+		// Listens to clients at once: their first message may arrive before a
+		// test calls Accept().
+		QObject::connect(&m_server, &QWebSocketServer::newConnection, &m_server, [this]
+		{
+			QWebSocket* const socket = m_server.nextPendingConnection();
+			socket->setParent(&m_server); // or nobody would delete it
+			QObject::connect(socket, &QWebSocket::textMessageReceived, &m_server, [this](const QString& text) { m_received.append(text); });
+			m_waiting.append(socket);
+		});
 	}
 
 	[[nodiscard]] QString Address() const { return QString("127.0.0.1:%1").arg(m_server.serverPort()); }
@@ -28,14 +38,11 @@ public:
 	// Waits for a client, and returns its connection.
 	QWebSocket& Accept()
 	{
-		if (!QTest::qWaitFor([this] { return m_server.hasPendingConnections(); }))
+		if (!QTest::qWaitFor([this] { return !m_waiting.isEmpty(); }))
 		{
 			throw std::runtime_error("no client connected");
 		}
-		QWebSocket* const socket = m_server.nextPendingConnection();
-		socket->setParent(&m_server); // or nobody would delete it
-		QObject::connect(socket, &QWebSocket::textMessageReceived, &m_server, [this](const QString& text) { m_received.append(text); });
-		return *socket;
+		return *m_waiting.takeFirst();
 	}
 
 	// Waits for the next message of a client.
@@ -58,5 +65,6 @@ public:
 
 private:
 	QStringList m_received;
+	QList<QWebSocket*> m_waiting; // owned by m_server
 	QWebSocketServer m_server{"fake", QWebSocketServer::NonSecureMode};
 };

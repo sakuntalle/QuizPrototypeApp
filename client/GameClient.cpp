@@ -4,6 +4,7 @@
 #include <QWebSocket>
 
 #include <optional>
+#include <string>
 #include <variant>
 
 namespace quiz
@@ -108,7 +109,14 @@ namespace quiz
 	void GameClient::handleText(const QString& text)
 	{
 		m_heardFromServer = true;
-		const auto message = protocol::ParseServerMessage(text.toStdString());
+		const std::string utf8 = text.toStdString();
+		if (utf8.size() > protocol::kMaxServerMessageBytes)
+		{
+			// Only happens in browsers. Elsewhere, the socket sees to it.
+			disconnectWith(tr("The connection to the server was lost."));
+			return;
+		}
+		const auto message = protocol::ParseServerMessage(utf8);
 		if (!message)
 		{
 			disconnectWith(tr("The server at %1 isn't a quiz server, or has a different version.").arg(m_address));

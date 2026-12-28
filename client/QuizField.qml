@@ -16,7 +16,7 @@ ColumnLayout {
 
     spacing: 6
 
-    Text {
+    QuizText {
         text: root.label
         color: Theme.mutedText
         font.pixelSize: 13
@@ -36,6 +36,8 @@ ColumnLayout {
         selectionColor: Theme.accent
         selectedTextColor: Theme.accentText
         Accessible.name: root.label
+        // Qt doesn't pass the names of fields on to browsers, only descriptions.
+        Accessible.description: Qt.platform.os === "wasm" ? root.label : ""
         onAccepted: root.accepted()
 
         background: Rectangle {

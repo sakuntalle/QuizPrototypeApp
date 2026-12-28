@@ -17,13 +17,11 @@ Item {
             palette.dark: Theme.accent
             running: root.visible
         }
-        Text {
+        QuizText {
             Layout.fillWidth: true
             text: root.client.state === GameClient.State.Connecting ? qsTr("Connecting…") : qsTr("Waiting for another player…")
-            color: Theme.text
             font.pixelSize: 18
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
         }
         QuizButton {
             Layout.alignment: Qt.AlignHCenter

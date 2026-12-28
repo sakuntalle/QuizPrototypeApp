@@ -5,6 +5,8 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: window
 
+    property string defaultServer: "localhost"
+
     width: 720
     height: 560
     minimumWidth: 340
@@ -32,6 +34,7 @@ ApplicationWindow {
 
         ConnectPage {
             client: gameClient
+            defaultServer: window.defaultServer
             focus: true
         }
         WaitingPage {

@@ -13,6 +13,8 @@ project(QuizApp LANGUAGES CXX)
 
 option(QUIZ_BUILD_CLIENT "Build the client, which needs Qt 6" ON)
 option(QUIZ_BUILD_TESTS "Build the tests" ON)
+set(QUIZ_WEB_CLIENT ""
+    CACHE PATH "Folder with the web client, from an Emscripten build, to test it together with this build; empty to test only the desktop client")
 set(QUIZ_SANITIZE ""
     CACHE STRING "Checks to run the code with: address,undefined or thread; empty for none")
 

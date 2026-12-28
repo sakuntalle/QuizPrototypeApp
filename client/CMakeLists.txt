@@ -14,6 +14,7 @@ qt_add_qml_module(quiz_client_ui
         OptionButton.qml
         QuizButton.qml
         QuizField.qml
+        QuizText.qml
         Theme.qml
         WaitingPage.qml
 )
@@ -29,3 +30,11 @@ set_target_properties(quiz_client PROPERTIES
     WIN32_EXECUTABLE ON
 )
 target_link_libraries(quiz_client PRIVATE quiz_client_ui quiz_client_uiplugin)
+
+if(EMSCRIPTEN)
+    target_sources(quiz_client PRIVATE WebPage.cpp WebPage.h)
+    # Everything that a web server has to offer, except for quiz_client.html,
+    # Qt's own page. Ours is index.html.
+    set_target_properties(quiz_client PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/site")
+    configure_file(web/index.html site/index.html COPYONLY)
+endif()

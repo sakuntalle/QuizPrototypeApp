@@ -28,35 +28,28 @@ Item {
             width: Math.min(scroll.width - 48, 560)
             spacing: 20
 
-            Text {
+            QuizText {
                 Layout.fillWidth: true
-                visible: root.client.opponents.length > 0
-                text: qsTr("Playing against %1").arg(root.client.opponents.join(", "))
-                textFormat: Text.PlainText
+                visible: text !== ""
+                text: root.client.opponents.length > 0 ? qsTr("Playing against %1").arg(root.client.opponents.join(", ")) : ""
                 color: Theme.mutedText
                 font.pixelSize: 14
-                wrapMode: Text.Wrap
             }
-            Text {
+            QuizText {
                 Layout.fillWidth: true
-                visible: root.client.leftOpponents.length > 0
-                text: qsTr("%1 left the game").arg(root.client.leftOpponents.join(", "))
-                textFormat: Text.PlainText
+                visible: text !== ""
+                text: root.client.leftOpponents.length > 0 ? qsTr("%1 left the game").arg(root.client.leftOpponents.join(", ")) : ""
                 color: Theme.mutedText
                 font.pixelSize: 14
                 font.italic: true
-                wrapMode: Text.Wrap
             }
 
-            Text {
+            QuizText {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 4
                 text: root.client.question
-                textFormat: Text.PlainText
-                color: Theme.text
                 font.pixelSize: 24
                 font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
             }
 
             GridLayout {
@@ -87,15 +80,13 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
 
-                Text {
+                QuizText {
                     Layout.fillWidth: true
-                    // Keeps its place while empty, so nothing jumps.
-                    opacity: root.answered ? 1 : 0
-                    text: root.client.answerState === GameClient.AnswerState.Right ? qsTr("That's right!") : qsTr("That's wrong.")
+                    text: !root.answered ? ""
+                        : root.client.answerState === GameClient.AnswerState.Right ? qsTr("That's right!") : qsTr("That's wrong.")
                     color: root.client.answerState === GameClient.AnswerState.Right ? Theme.right : Theme.wrong
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
-                    Accessible.ignored: !root.answered
                 }
                 QuizButton {
                     primary: false

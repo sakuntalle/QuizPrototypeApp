@@ -26,6 +26,14 @@
                 "QUIZ_SANITIZE": "thread",
                 "QUIZ_BUILD_CLIENT": "OFF"
             }
+        },
+        {
+            "name": "web",
+            "displayName": "The web client, small rather than quick to build. Needs Emscripten and Qt's toolchain file for it",
+            "binaryDir": "${sourceDir}/build/web",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "MinSizeRel"
+            }
         }
     ],
     "buildPresets": [
@@ -43,6 +51,10 @@
             "name": "sanitize-threads",
             "configurePreset": "sanitize-threads",
             "configuration": "Debug"
+        },
+        {
+            "name": "web",
+            "configurePreset": "web"
         }
     ],
     "testPresets": [
@@ -69,6 +81,13 @@
                 "outputOnFailure": true
             },
             "configuration": "Debug"
+        },
+        {
+            "name": "web",
+            "configurePreset": "web",
+            "output": {
+                "outputOnFailure": true
+            }
         }
     ]
 }
