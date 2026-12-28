@@ -33,3 +33,10 @@ TEST(Question, TextHasALimit)
 	EXPECT_TRUE(IsValidAfter([](Question& question) { question.options[0].assign(Question::kMaxOptionBytes, 'a'); }));
 	EXPECT_FALSE(IsValidAfter([](Question& question) { question.options[0].assign(Question::kMaxOptionBytes + 1, 'a'); }));
 }
+
+TEST(Question, TextHasToBeUtf8)
+{
+	EXPECT_TRUE(IsValidAfter([](Question& question) { question.text = "Cât fac 2 + 2?"; }));
+	EXPECT_FALSE(IsValidAfter([](Question& question) { question.text = "C\xe2t fac 2 + 2?"; }));
+	EXPECT_FALSE(IsValidAfter([](Question& question) { question.options[2] = "\xff"; }));
+}

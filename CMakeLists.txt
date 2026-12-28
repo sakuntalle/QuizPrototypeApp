@@ -4,7 +4,7 @@
 #   cmake --build --preset debug
 #   ctest --preset debug
 #
-# The first configure downloads Boost and GoogleTest (see
+# The first configure downloads Boost, SQLite and GoogleTest (see
 # cmake/QuizDependencies.cmake).
 
 cmake_minimum_required(VERSION 3.25)
@@ -12,7 +12,8 @@ cmake_minimum_required(VERSION 3.25)
 project(QuizApp LANGUAGES CXX)
 
 option(QUIZ_BUILD_TESTS "Build the tests" ON)
-option(QUIZ_SANITIZE "Check for memory errors and undefined behaviour while running" OFF)
+set(QUIZ_SANITIZE ""
+    CACHE STRING "Checks to run the code with: address,undefined or thread; empty for none")
 
 # Compiler settings for all of our own code.
 add_library(quiz_settings INTERFACE)
@@ -25,25 +26,34 @@ else()
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Set globally, so that it covers Boost and GoogleTest too.
+# Set globally, so that it covers the third-party code too.
 if(QUIZ_SANITIZE)
     if(MSVC)
-        add_compile_options(/fsanitize=address)
+        add_compile_options("/fsanitize=${QUIZ_SANITIZE}")
     else()
-        add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-        add_link_options(-fsanitize=address,undefined)
+        add_compile_options("-fsanitize=${QUIZ_SANITIZE}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
+        add_link_options("-fsanitize=${QUIZ_SANITIZE}")
     endif()
 endif()
 
+if(NOT EMSCRIPTEN)
+    enable_language(C) # for SQLite
+endif()
 include(cmake/QuizDependencies.cmake)
 
 add_subdirectory(protocol)
-# The game runs on the server, never in a browser.
+# The rest is only for the server, which never runs in a browser.
 if(NOT EMSCRIPTEN)
     add_subdirectory(core)
+    add_subdirectory(storage)
+    add_subdirectory(server)
 endif()
 
 if(QUIZ_BUILD_TESTS)
     enable_testing()
+    include(cmake/QuizTests.cmake)
     add_subdirectory(UnitTests)
+    if(NOT EMSCRIPTEN)
+        add_subdirectory(AutomationTests)
+    endif()
 endif()

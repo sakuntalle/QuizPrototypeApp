@@ -4,6 +4,16 @@
 
 namespace quiz
 {
+	namespace
+	{
+		// Clients would reject text that is not UTF-8, and lose their connection.
+		bool SurvivesTheTrip(const Question& question)
+		{
+			const protocol::ServerMessage message = protocol::GameStarted{{}, question.text, question.options};
+			return protocol::ParseServerMessage(protocol::Serialize(message)) == message;
+		}
+	}
+
 	bool Question::IsValid() const
 	{
 		const auto fits = [](const std::string& value, std::size_t maxBytes)
@@ -12,6 +22,7 @@ namespace quiz
 		};
 		return fits(text, kMaxTextBytes)
 			&& std::ranges::all_of(options, [&](const std::string& option) { return fits(option, kMaxOptionBytes); })
-			&& correctOption < options.size();
+			&& correctOption < options.size()
+			&& SurvivesTheTrip(*this);
 	}
 }
