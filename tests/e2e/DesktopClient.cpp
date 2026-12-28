@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QImage>
 #include <QTest>
+#include <QtQuickTest/quicktest.h>
 #include <QtQml/qqmlextensionplugin.h>
 
 #include <stdexcept>
@@ -135,7 +136,9 @@ QQuickItem* DesktopClient::Find(const Condition& condition) const
 QQuickItem& DesktopClient::WaitFor(const Condition& condition, const QString& description)
 {
 	QQuickItem* found = nullptr;
-	if (!QTest::qWaitFor([&] { return (found = Find(condition)) != nullptr; }))
+	// New items get their place just before they are first drawn. Until then, a
+	// click would miss them.
+	if (!QTest::qWaitFor([&] { return !QQuickTest::qIsPolishScheduled(m_window) && (found = Find(condition)) != nullptr; }))
 	{
 		throw std::runtime_error("the client doesn't show " + description.toStdString());
 	}

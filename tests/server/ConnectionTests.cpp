@@ -180,8 +180,9 @@ TEST(Connection, IsCutWhenAClientNeverReads)
 TEST(Connection, PlayersAreToldWhenTheServerStops)
 {
 	RunningServer server;
-	TestClient waiting(server.Port(), "Ana");
 	TestClient notLoggedIn(server.Port());
+	// Logging in second shows that the server has finished accepting both.
+	TestClient waiting(server.Port(), "Ana");
 	server.BeginStop();
 	EXPECT_EQ(waiting.WaitForClose(), CloseCode::going_away);
 	EXPECT_EQ(notLoggedIn.WaitForClose(), CloseCode::going_away);

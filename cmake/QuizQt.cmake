@@ -1,6 +1,6 @@
 # Finds Qt, for the client and its tests.
 
-find_package(Qt6 6.8 COMPONENTS Core Gui Quick Test WebSockets)
+find_package(Qt6 6.8 COMPONENTS Core Gui Quick QuickTest Test WebSockets)
 if(NOT Qt6_FOUND)
     message(FATAL_ERROR
         "The client needs Qt 6.8 or later, with the Qt WebSockets module. Pass "

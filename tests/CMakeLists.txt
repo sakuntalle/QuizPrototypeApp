@@ -50,7 +50,7 @@ if(TARGET quiz_client_ui)
         e2e/ServerProcess.cpp
         e2e/ServerProcess.h
     )
-    target_link_libraries(EndToEndTests PRIVATE quiz_client_ui quiz_client_uiplugin)
+    target_link_libraries(EndToEndTests PRIVATE quiz_client_ui quiz_client_uiplugin Qt6::QuickTest)
     target_compile_definitions(EndToEndTests PRIVATE QUIZ_SERVER_PROGRAM="$<TARGET_FILE:quiz_server>")
     add_dependencies(EndToEndTests quiz_server)
 endif()
