@@ -35,6 +35,9 @@ jobs:
           version: 6.12.1
           modules: qtwebsockets
           cache: true
+          # The latest release, 3.3.0, can't find Qt 6.11 and later for Windows.
+          # Go back to releases once there is a newer one.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
         env:

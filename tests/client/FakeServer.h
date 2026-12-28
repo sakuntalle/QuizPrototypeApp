@@ -33,6 +33,7 @@ public:
 			throw std::runtime_error("no client connected");
 		}
 		QWebSocket* const socket = m_server.nextPendingConnection();
+		socket->setParent(&m_server); // or nobody would delete it
 		QObject::connect(socket, &QWebSocket::textMessageReceived, &m_server, [this](const QString& text) { m_received.append(text); });
 		return *socket;
 	}
@@ -56,6 +57,6 @@ public:
 	}
 
 private:
-	QWebSocketServer m_server{"fake", QWebSocketServer::NonSecureMode};
 	QStringList m_received;
+	QWebSocketServer m_server{"fake", QWebSocketServer::NonSecureMode};
 };
