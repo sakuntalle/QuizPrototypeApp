@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the tests that are still running for the one before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: ${{ matrix.name }}
