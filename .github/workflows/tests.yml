@@ -28,8 +28,17 @@ jobs:
           - { name: Windows, os: windows-latest, preset: debug }
     steps:
       - uses: actions/checkout@v7
+      - name: Install Qt
+        if: matrix.preset != 'sanitize-threads'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.1
+          modules: qtwebsockets
+          cache: true
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - name: Test
@@ -52,7 +61,7 @@ jobs:
       - name: Configure
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=MinSizeRel
+          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=MinSizeRel -DQUIZ_BUILD_CLIENT=OFF
       - name: Build
         run: cmake --build build/web --parallel 4
       - name: Test

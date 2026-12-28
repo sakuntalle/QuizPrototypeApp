@@ -3,8 +3,9 @@
 A multiplayer quiz game in C++23: a command-line server, and a Qt 6 client for
 macOS, Linux, Windows and the web.
 
-> **Work in progress.** The server works. The client is next. This replaces an
-> older Windows-only version, which is still in the Git history.
+> **Work in progress.** The server and the desktop client work. The web client
+> is next. This replaces an older Windows-only version, which is still in the
+> Git history.
 
 ## How it works
 
@@ -24,18 +25,25 @@ Clients and server exchange JSON messages over WebSockets, described in
 | `protocol/` | The messages between the clients and the server |
 | `storage/` | The questions, kept in SQLite |
 | `server/` | The server (Boost.Asio and Boost.Beast) |
+| `client/` | The client (Qt Quick and Qt WebSockets) |
 | `UnitTests/` | Tests of the parts on their own |
-| `AutomationTests/` | Tests of the server, played by scripted clients over real connections |
+| `AutomationTests/` | Whole games over real connections: scripted clients against the server, and the client's real windows against the real server program |
 | `cmake/` | Build scripts, including the one that downloads the dependencies |
 
 ## Building
 
-You need CMake 3.25 or later and a C++23 compiler. It is tested with Apple
-Clang 21 on macOS and GCC 15 on Linux, and not yet on Windows. The first
-configure downloads the dependencies.
+You need:
+
+- CMake 3.25 or later
+- A C++23 compiler. It is tested with Apple Clang 21 on macOS and GCC 15 on
+  Linux, and not yet on Windows.
+- Qt 6.8 or later with the Qt WebSockets module, for the client. To build only
+  the server, add `-DQUIZ_BUILD_CLIENT=OFF` to the first command instead.
+
+The first configure downloads the other dependencies.
 
 ```sh
-cmake --preset debug
+cmake --preset debug -DCMAKE_PREFIX_PATH=<Qt folder, such as ~/Qt/6.12.1/macos>
 cmake --build --preset debug
 ctest --preset debug
 ```
@@ -58,7 +66,17 @@ for all options.
 
 Connections are not encrypted yet, so don't open the server to the internet.
 
-### Question files
+## Running the client
+
+On macOS, open `build/debug/client/quiz_client.app`. On Linux, run
+`build/debug/client/quiz_client`, and on Windows
+`build\debug\client\Debug\quiz_client.exe` with Qt's `bin` folder in the
+`PATH`.
+
+A game needs two players, so to try it alone, open the client twice (on macOS
+with `open -n build/debug/client/quiz_client.app`).
+
+## Question files
 
 One question per line:
 
@@ -70,11 +88,13 @@ Commas separate the fields, so questions and answers can't contain commas.
 
 ## Third-party code
 
-This repository contains no third-party code. The build downloads these:
+This repository contains no third-party code. The build downloads these,
+except for Qt, which you install yourself:
 
 | Component | License |
 | --- | --- |
 | [Boost](https://www.boost.org/) 1.92.0 | Boost Software License 1.0 |
+| [Qt](https://www.qt.io/) 6, for the client | LGPLv3 (GPLv3 for web builds) |
 | [SQLite](https://www.sqlite.org/) 3.55.0 | Public domain |
 | [GoogleTest](https://github.com/google/googletest) 1.18.0, for the tests | BSD 3-Clause License |
 

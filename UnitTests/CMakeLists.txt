@@ -29,3 +29,11 @@ if(TARGET quiz_server_lib)
     )
     target_link_libraries(ServerUnitTests PRIVATE quiz_server_lib)
 endif()
+
+if(TARGET quiz_client_ui AND NOT EMSCRIPTEN)
+    quiz_add_qt_test(ClientTests
+        Client/FakeServer.h
+        Client/GameClientTests.cpp
+    )
+    target_link_libraries(ClientTests PRIVATE quiz_client_ui)
+endif()

@@ -19,11 +19,12 @@
         },
         {
             "name": "sanitize-threads",
-            "displayName": "Debug, with checks for data races between threads",
+            "displayName": "Debug, with checks for data races between threads (without the client, as Qt itself isn't built with them)",
             "inherits": "debug",
             "binaryDir": "${sourceDir}/build/sanitize-threads",
             "cacheVariables": {
-                "QUIZ_SANITIZE": "thread"
+                "QUIZ_SANITIZE": "thread",
+                "QUIZ_BUILD_CLIENT": "OFF"
             }
         }
     ],

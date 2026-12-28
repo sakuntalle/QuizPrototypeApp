@@ -11,6 +11,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(QuizApp LANGUAGES CXX)
 
+option(QUIZ_BUILD_CLIENT "Build the client, which needs Qt 6" ON)
 option(QUIZ_BUILD_TESTS "Build the tests" ON)
 set(QUIZ_SANITIZE ""
     CACHE STRING "Checks to run the code with: address,undefined or thread; empty for none")
@@ -40,6 +41,9 @@ if(NOT EMSCRIPTEN)
     enable_language(C) # for SQLite
 endif()
 include(cmake/QuizDependencies.cmake)
+if(QUIZ_BUILD_CLIENT)
+    include(cmake/QuizQt.cmake)
+endif()
 
 add_subdirectory(protocol)
 # The rest is only for the server, which never runs in a browser.
@@ -47,6 +51,9 @@ if(NOT EMSCRIPTEN)
     add_subdirectory(core)
     add_subdirectory(storage)
     add_subdirectory(server)
+endif()
+if(QUIZ_BUILD_CLIENT)
+    add_subdirectory(client)
 endif()
 
 if(QUIZ_BUILD_TESTS)
