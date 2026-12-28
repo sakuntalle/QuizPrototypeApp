@@ -26,8 +26,7 @@ Clients and server exchange JSON messages over WebSockets, described in
 | `storage/` | The questions, kept in SQLite |
 | `server/` | The server (Boost.Asio and Boost.Beast) |
 | `client/` | The client (Qt Quick and Qt WebSockets) |
-| `UnitTests/` | Tests of the parts on their own |
-| `AutomationTests/` | Whole games over real connections: scripted clients against the server, and the client's real windows against the real server program |
+| `tests/` | Tests of each part, in a folder of the same name; `tests/e2e/` plays whole games in the client's real windows against the real server program |
 | `cmake/` | Build scripts, including the one that downloads the dependencies |
 
 ## Building
