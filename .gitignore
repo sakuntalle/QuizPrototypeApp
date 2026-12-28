@@ -1,32 +1,10 @@
-# Visual Studio user-specific and generated files
-*.aps
-*.vcxproj.user
-*.suo
-*.sdf
-*.opensdf
-*.VC.db
-*.VC.opendb
+# Visual Studio
 .vs/
-ipch/
 
 # CMake build trees (out/ is where Visual Studio's "Open Folder" builds)
 /build*/
 /out/
 CMakeUserPresets.json
 
-# Old Visual Studio project build output
-/Quiz*/Debug/
-/Quiz*/Release/
-/Quiz*/*/Debug/
-/Quiz*/*/Release/
-/Quiz*/**/x64/
-*.obj
-*.pch
-*.pdb
-*.ilk
-*.idb
-*.tlog
-*.log
-
-# Boost 1.60.0, downloaded and built locally (see README.md)
-/External/boost_1_60_0/
+# Created by the server in the folder it is started from
+/quiz.db*

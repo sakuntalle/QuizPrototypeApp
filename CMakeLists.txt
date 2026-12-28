@@ -6,19 +6,10 @@
 #
 # The first configure downloads Boost and GoogleTest (see
 # cmake/QuizDependencies.cmake).
-#
-# The original Windows-only MFC apps are built instead, on their own, with
-# QUIZ_BUILD_MFC (see cmake/QuizMfcApps.cmake).
 
 cmake_minimum_required(VERSION 3.25)
 
 project(QuizApp LANGUAGES CXX)
-
-option(QUIZ_BUILD_MFC "Build the original MFC apps instead (Windows only)" OFF)
-if(QUIZ_BUILD_MFC)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/QuizMfcApps.cmake")
-    return()
-endif()
 
 option(QUIZ_BUILD_TESTS "Build the tests" ON)
 option(QUIZ_SANITIZE "Check for memory errors and undefined behaviour while running" OFF)
