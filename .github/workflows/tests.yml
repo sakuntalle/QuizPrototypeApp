@@ -1,16 +1,14 @@
 name: Tests
 
+# Every push to a pull request, and master after a merge. Other branches would
+# be tested twice, once for the push and once for their pull request.
 on:
   push:
+    branches: [master]
   pull_request:
 
 permissions:
   contents: read
-
-# A newer push makes the running tests of the same branch pointless.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   test:
