@@ -40,9 +40,9 @@ void ServerProcess::Start()
 		Name(quiz::Options::kDatabase), m_folder.filePath("quiz.db"),
 		Name(quiz::Options::kImportQuestions), m_folder.filePath("questions.txt"),
 	};
-	if (*QUIZ_WEB_CLIENT != '\0')
+	if (const QString webClient = QUIZ_WEB_CLIENT; !webClient.isEmpty())
 	{
-		arguments << Name(quiz::Options::kWebClient) << QUIZ_WEB_CLIENT;
+		arguments << Name(quiz::Options::kWebClient) << webClient;
 	}
 	m_process.start(QUIZ_SERVER_PROGRAM, arguments);
 

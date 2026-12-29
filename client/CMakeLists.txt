@@ -24,6 +24,13 @@ target_link_libraries(quiz_client_ui
     PUBLIC Qt6::Quick Qt6::WebSockets quiz_protocol quiz_settings
 )
 
+if(MSVC)
+    # "Unreachable code", in the C++ files that Qt generates from the QML files.
+    get_target_property(generated quiz_client_ui SOURCES)
+    list(FILTER generated INCLUDE REGEX "/qmlcache/.*\\.cpp$")
+    set_source_files_properties(${generated} PROPERTIES COMPILE_OPTIONS /wd4702)
+endif()
+
 qt_add_executable(quiz_client main.cpp)
 set_target_properties(quiz_client PROPERTIES
     MACOSX_BUNDLE ON

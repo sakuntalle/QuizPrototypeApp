@@ -287,6 +287,10 @@ folder.
 **"Can't download …"** The build tries each download three times. Check the
 internet connection, and run the same command again.
 
+**The build stops at a warning.** Warnings in our own code are errors. If you only
+want to build, such as with a newer compiler that warns about more, configure again
+with `cmake --preset desktop-binaries-debug --compile-no-warning-as-error`.
+
 **The build still uses an old setting.** Delete the build folder, such as
 `build/desktop-binaries-debug`, and build again. To download everything again as
 well, delete `build/deps`.

@@ -43,6 +43,8 @@ if(MSVC)
     target_compile_options(quiz_settings INTERFACE /W4 /utf-8 /bigobj)
 else()
     target_compile_options(quiz_settings INTERFACE -Wall -Wextra -Wpedantic)
+    # GCC doesn't have this one. Visual Studio's /W4 includes it.
+    target_compile_options(quiz_settings INTERFACE $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wunreachable-code>)
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -79,6 +81,11 @@ include(cmake/QuizDependencies.cmake)
 if(QUIZ_BUILD_CLIENT)
     include(cmake/QuizQt.cmake)
 endif()
+
+# Warnings are errors in our own code: everything below, but not the third-party
+# code above. "cmake --preset <name> --compile-no-warning-as-error" turns it off,
+# such as for a compiler that is newer than ours.
+set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
 
 add_subdirectory(protocol)
 # The rest is only for the server, which never runs in a browser.

@@ -83,7 +83,8 @@ namespace quiz
 	{
 		for (;;)
 		{
-			auto [error, socket] = co_await m_acceptor.async_accept(kResult);
+			tcp::socket socket(m_executor);
+			const auto [error] = co_await m_acceptor.async_accept(socket, kResult);
 			if (!m_acceptor.is_open())
 			{
 				co_return;
