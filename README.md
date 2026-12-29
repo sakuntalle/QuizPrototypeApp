@@ -69,6 +69,7 @@ This repository contains no third-party code. The build downloads these:
 | [Emscripten](https://emscripten.org/) 5.0.5, for building the web client | MIT License and University of Illinois/NCSA License |
 | [SQLite](https://www.sqlite.org/) 3.55.0 | Public domain |
 | [Catch2](https://github.com/catchorg/Catch2) 3.16.1, for the tests | Boost Software License 1.0 |
+| [Python](https://github.com/astral-sh/python-build-standalone) 3.13.18, for building the web client | Python Software Foundation License |
 | [Node.js](https://nodejs.org/) 24.19.0, for building and testing the web client | MIT License |
 | [Playwright](https://playwright.dev/) 1.66.1, for the tests of the web client | Apache License 2.0 |
 

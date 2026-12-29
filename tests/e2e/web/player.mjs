@@ -1,6 +1,6 @@
 // Plays with the web client in a real browser, for WebClient.cpp:
 //
-//   node player.mjs <folder of the web client> <browser>
+//   node player.mjs <folder of Playwright> <folder of the web client> <browser>
 //
 // Reads requests from the standard input, one line of JSON each, and answers
 // each with a line too: {"value": ...} or {"error": "..."}. Ends with the input.
@@ -14,9 +14,10 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { createInterface } from 'node:readline';
-import { chromium, webkit } from 'playwright';
+import { pathToFileURL } from 'node:url';
 
-const [folder, browserName] = process.argv.slice(2);
+const [playwright, folder, browserName] = process.argv.slice(2);
+const { chromium, webkit } = await import(pathToFileURL(join(playwright, 'index.mjs')));
 const patience = 5000;
 
 const contentTypes = {

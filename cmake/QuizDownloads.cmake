@@ -1,4 +1,6 @@
-# Downloads Qt, Emscripten and Node.js into build/deps, which all builds share.
+# Downloads all the third-party code and tools into build/deps, which all builds
+# share. Only Playwright and its browsers are in QuizFetchBrowsers.cmake, but they
+# go through quiz_fetch too.
 #
 # These are the only versions that the project is built with. Each download is
 # checked against its hash. To change a version, change the addresses and the
@@ -15,6 +17,7 @@ set(QUIZ_QT_DIR "${QUIZ_DEPS_DIR}/qt")
 set(QUIZ_QT_WEB_DIR "${QUIZ_DEPS_DIR}/qt-web")
 set(QUIZ_EMSCRIPTEN_DIR "${QUIZ_DEPS_DIR}/emscripten")
 set(QUIZ_NODE_DIR "${QUIZ_DEPS_DIR}/node")
+set(QUIZ_PLAYWRIGHT_DIR "${QUIZ_DEPS_DIR}/playwright")
 set(QUIZ_BROWSERS_DIR "${QUIZ_DEPS_DIR}/browsers")
 
 # Adds an archive to the ones that quiz_fetch will unpack.
@@ -44,11 +47,15 @@ function(quiz_fetch name folder)
         get_filename_component(file_name "${url}" NAME)
         set(archive "${QUIZ_DEPS_DIR}/${hash}")
         message(STATUS "  ${file_name}")
-        foreach(attempt RANGE 1 3)
+        foreach(wait 5 20 0) # seconds, after an attempt that failed
             file(DOWNLOAD "${url}" "${archive}" STATUS status SHOW_PROGRESS INACTIVITY_TIMEOUT 60 TLS_VERIFY ON)
             list(GET status 0 error)
             if(error EQUAL 0)
                 break()
+            endif()
+            if(wait)
+                message(STATUS "  That failed (${status}). Trying again in ${wait} seconds.")
+                execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep ${wait})
             endif()
         endforeach()
         if(NOT error EQUAL 0)
@@ -64,6 +71,30 @@ function(quiz_fetch name folder)
         file(REMOVE "${archive}")
     endforeach()
     file(WRITE "${contents_file}" "${archive_hashes}")
+endfunction()
+
+function(quiz_fetch_boost out_var)
+    set(folder "${QUIZ_DEPS_DIR}/boost")
+    quiz_add_archive("${folder}" ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411
+        "https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-b2-nodocs.tar.xz")
+    quiz_fetch("Boost 1.92.0" "${folder}")
+    set(${out_var} "${folder}/boost-1.92.0" PARENT_SCOPE)
+endfunction()
+
+function(quiz_fetch_sqlite out_var)
+    set(folder "${QUIZ_DEPS_DIR}/sqlite")
+    quiz_add_archive("${folder}" c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782
+        "https://sqlite.org/2026/sqlite-amalgamation-3550000.zip")
+    quiz_fetch("SQLite 3.55.0" "${folder}")
+    set(${out_var} "${folder}/sqlite-amalgamation-3550000" PARENT_SCOPE)
+endfunction()
+
+function(quiz_fetch_catch2 out_var)
+    set(folder "${QUIZ_DEPS_DIR}/catch2")
+    quiz_add_archive("${folder}" d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d
+        "https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz")
+    quiz_fetch("Catch2 3.16.1" "${folder}")
+    set(${out_var} "${folder}/Catch2-3.16.1" PARENT_SCOPE)
 endfunction()
 
 set(qt_site "https://download.qt.io/online/qtsdkrepository")
@@ -194,8 +225,7 @@ function(quiz_fetch_node)
     quiz_fetch("Node.js ${QUIZ_NODE_VERSION}" "${QUIZ_NODE_DIR}")
 endfunction()
 
-# Emscripten, with the Python that its own installer would add. On Linux it uses
-# the system's Python, as that installer has none for it.
+# Emscripten, with the Python that its programs are written in.
 function(quiz_fetch_emscripten)
     # First, because a function also sees the archives that its caller added.
     quiz_fetch_node()
@@ -205,18 +235,21 @@ function(quiz_fetch_emscripten)
     set(site "https://storage.googleapis.com/webassembly/emscripten-releases-builds")
     # What emscripten-releases-tags.json in the emsdk repository says for this version.
     set(release 6eae703422b3962d1ed75e15f728ece57aad6bd6)
-    set(python python-3.13.3-0)
+    set(python "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215")
+    set(python_type install_only_stripped.tar.gz)
     set(computer "${CMAKE_HOST_SYSTEM_NAME} ${CMAKE_HOST_SYSTEM_PROCESSOR}")
     if(computer STREQUAL "Darwin arm64")
         quiz_add_archive("${folder}" 34a2b349a6f1542241fb11abd5c7bd7ce89330183d764f620bb59f7264a1cf1d "${site}/mac/${release}/wasm-binaries-arm64.tar.xz")
-        quiz_add_archive("${folder}" 2b0899d7ade9463b0c909ef23aeea27546a4f412637998d817a49718bc2bac19 "${site}/deps/${python}-macos-arm64.tar.gz")
+        quiz_add_archive("${folder}" d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8 "${python}-aarch64-apple-darwin-${python_type}")
     elseif(computer STREQUAL "Darwin x86_64")
         quiz_add_archive("${folder}" 52640186e373b9f15749d17a7b83b5c961bafe15c69229400c08b81f04528d1e "${site}/mac/${release}/wasm-binaries.tar.xz")
-        quiz_add_archive("${folder}" d3f30e1b78354d6f74fae951175dc2bd22b386aafeab13edd6ac7c9613b0d33c "${site}/deps/${python}-macos-x86_64.tar.gz")
+        quiz_add_archive("${folder}" f42a1c210e73a27dcbecb5bafc0ef6733b5d9f2606c73fc714ecef3e3428cfc0 "${python}-x86_64-apple-darwin-${python_type}")
     elseif(computer MATCHES "^Linux (x86_64|AMD64)$")
         quiz_add_archive("${folder}" 6b95750efacf09cc868ea2c8a3889529704c75acd04c5dcde03293b7aa56b002 "${site}/linux/${release}/wasm-binaries.tar.xz")
+        quiz_add_archive("${folder}" ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7 "${python}-x86_64-unknown-linux-gnu-${python_type}")
     elseif(computer MATCHES "^Linux (aarch64|arm64)$")
         quiz_add_archive("${folder}" 922e4fe6fbbcb0e303be8fb429f5ff2264c00c79e5b7f34a988df542d56a3669 "${site}/linux/${release}/wasm-binaries-arm64.tar.xz")
+        quiz_add_archive("${folder}" 6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a61748d "${python}-aarch64-unknown-linux-gnu-${python_type}")
     else()
         message(FATAL_ERROR "The web client can only be built on macOS and Linux, not on ${computer}.")
     endif()
@@ -224,11 +257,6 @@ function(quiz_fetch_emscripten)
 
     set(config "${folder}/.emscripten")
     if(NOT EXISTS "${config}")
-        if(EXISTS "${folder}/${python}/bin/python3")
-            set(python_program "${folder}/${python}/bin/python3")
-        else()
-            set(python_program python3)
-        endif()
         # The programs of Emscripten are scripts that start Python. Make them
         # use this Python and these settings, also when another Emscripten is
         # set up in the terminal.
@@ -238,7 +266,7 @@ function(quiz_fetch_emscripten)
                 continue()
             endif()
             file(READ "${program}" script)
-            string(REPLACE "_EM_PY=$EMSDK_PYTHON" "_EM_PY='${python_program}'\nexport EM_CONFIG='${config}'" changed "${script}")
+            string(REPLACE "_EM_PY=$EMSDK_PYTHON" "_EM_PY='${folder}/python/bin/python3'\nexport EM_CONFIG='${config}'" changed "${script}")
             if(NOT changed STREQUAL script)
                 file(WRITE "${program}" "${changed}")
             endif()

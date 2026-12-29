@@ -33,7 +33,6 @@ if(QUIZ_WEB_CLIENT)
             "-DQUIZ_STAMP=${browsers_stamp}"
             -P "${PROJECT_SOURCE_DIR}/cmake/QuizFetchBrowsers.cmake"
         DEPENDS
-            web/package-lock.json
             "${PROJECT_SOURCE_DIR}/cmake/QuizDownloads.cmake"
             "${PROJECT_SOURCE_DIR}/cmake/QuizFetchBrowsers.cmake"
         COMMENT "Getting the browsers for the tests"
@@ -45,6 +44,7 @@ endif()
 target_compile_definitions(EndToEndTests PRIVATE
     QUIZ_BROWSERS_DIR="${QUIZ_BROWSERS_DIR}"
     QUIZ_NODE="${QUIZ_NODE}"
+    QUIZ_PLAYWRIGHT_DIR="${QUIZ_PLAYWRIGHT_DIR}"
     QUIZ_SERVER_PROGRAM="$<TARGET_FILE:quiz_server>"
     QUIZ_WEB_CLIENT="${QUIZ_WEB_CLIENT}"
     QUIZ_WEB_PLAYER="${CMAKE_CURRENT_SOURCE_DIR}/web/player.mjs"

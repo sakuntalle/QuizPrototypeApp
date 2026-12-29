@@ -34,15 +34,15 @@ libraries. The build downloads everything else by itself.
 **Linux:** On Ubuntu 26.04:
 
 ```sh
-sudo apt install g++ cmake python3 \
+sudo apt install g++ cmake \
     libgl-dev libopengl-dev libegl1 libglib2.0-0t64 libdbus-1-3 libfontconfig1 \
     libsm6 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
     libxcb-shape0 libwayland-cursor0 libwayland-egl1
 ```
 
-The packages after `python3` are system libraries that Qt uses. Python is only
-for the web client. On another distribution, install the same libraries, CMake
-3.25 or later, and a compiler with full C++23 support. Tested with GCC 15.
+The packages after `cmake` are system libraries that Qt uses. On another
+distribution, install the same libraries, CMake 3.25 or later, and a compiler with
+full C++23 support. Tested with GCC 15.
 
 **Windows:** Visual Studio 2026 with the "Desktop development with C++" workload.
 It includes CMake. Visual Studio also adds a terminal to the Start menu, called
@@ -51,20 +51,24 @@ because an ordinary terminal doesn't find CMake and the compiler.
 
 ### What the build downloads
 
-| | Version | Used for | Defined in |
-| --- | --- | --- | --- |
-| Qt | 6.12.1 | Both clients | [cmake/QuizDownloads.cmake](../cmake/QuizDownloads.cmake) |
-| Emscripten | 5.0.5 | The web client | [cmake/QuizDownloads.cmake](../cmake/QuizDownloads.cmake) |
-| Boost | 1.92.0 | The server and both clients | [cmake/QuizDependencies.cmake](../cmake/QuizDependencies.cmake) |
-| SQLite | 3.55.0 | The server | [cmake/QuizDependencies.cmake](../cmake/QuizDependencies.cmake) |
-| Catch2 | 3.16.1 | The tests | [cmake/QuizDependencies.cmake](../cmake/QuizDependencies.cmake) |
-| Node.js | 24.19.0 | Building the web client, and its tests | [cmake/QuizDownloads.cmake](../cmake/QuizDownloads.cmake) |
-| Playwright, with Chromium and WebKit | 1.66.1 | The tests of the web client | [tests/e2e/web/package-lock.json](../tests/e2e/web/package-lock.json) |
+| | Version | Used for |
+| --- | --- | --- |
+| Qt | 6.12.1 | Both clients |
+| Emscripten | 5.0.5 | The web client |
+| Python | 3.13.18 | Building the web client; Emscripten needs it |
+| Boost | 1.92.0 | The server and both clients |
+| SQLite | 3.55.0 | The server |
+| Catch2 | 3.16.1 | The tests |
+| Node.js | 24.19.0 | Building the web client, and its tests |
+| Playwright, with Chromium and WebKit | 1.66.1 | The tests of the web client |
 
 The versions are locked: the build checks each download against a hash, and never
-uses another Qt or Emscripten that is on your computer. Each part is downloaded
-only when you build something that needs it, so that first build needs an internet
-connection and takes longer. Qt, Emscripten, Node.js and the browsers are kept in
+uses another version that is on your computer. They are set in
+[cmake/QuizDownloads.cmake](../cmake/QuizDownloads.cmake), and those of Playwright
+and the browsers in [cmake/QuizFetchBrowsers.cmake](../cmake/QuizFetchBrowsers.cmake).
+
+Each part is downloaded only when you build something that needs it, so that first
+build needs an internet connection and takes longer. Everything is kept in
 `build/deps` and shared by all builds.
 
 ## Building
@@ -251,7 +255,7 @@ On Linux, the browsers need more system libraries. Install them once, after the
 first build and before the first test:
 
 ```sh
-sudo build/deps/node/*/bin/node tests/e2e/web/node_modules/playwright/cli.js install-deps chromium webkit
+sudo build/deps/node/*/bin/node build/deps/playwright/package/cli.js install-deps chromium webkit
 ```
 
 `QUIZ_BROWSER` chooses the browser:
@@ -278,7 +282,6 @@ folder.
 | --- | --- | --- |
 | `QUIZ_BUILD_CLIENT` | Build the client | `ON` |
 | `QUIZ_BUILD_TESTS` | Build the tests | `ON` |
-| `QUIZ_BOOST_DIR` | Folder that contains Boost's `boost/`, to use it instead of downloading Boost | |
 
 ## When something goes wrong
 
@@ -286,8 +289,8 @@ folder.
 internet connection, and run the same command again.
 
 **The build still uses an old setting.** Delete the build folder, such as
-`build/desktop-binaries-debug`, and build again. To download Qt, Emscripten and the
-browsers again as well, delete `build/deps`.
+`build/desktop-binaries-debug`, and build again. To download everything again as
+well, delete `build/deps`.
 
 **"the database quiz.db has no questions"** Start the server once with
 `--import-questions`. If you did that before, you probably started it from

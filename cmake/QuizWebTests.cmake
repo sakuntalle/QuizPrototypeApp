@@ -26,9 +26,6 @@ ExternalProject_Add(quiz_web_tests
         "-DCMAKE_BUILD_TYPE=${tests_build_type}"
         "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
         "-DQUIZ_WEB_CLIENT=$<TARGET_FILE_DIR:quiz_client>"
-        # Already downloaded and checked by this build.
-        "-DQUIZ_BOOST_DIR=${QUIZ_BOOST_DIR}"
-        "-DFETCHCONTENT_SOURCE_DIR_CATCH2=${catch2_SOURCE_DIR}"
     BUILD_COMMAND ${build_command}
     BUILD_ALWAYS TRUE
     INSTALL_COMMAND ""

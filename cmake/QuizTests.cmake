@@ -1,4 +1,4 @@
-include("${catch2_SOURCE_DIR}/extras/Catch.cmake")
+include("${QUIZ_CATCH2_DIR}/extras/Catch.cmake")
 
 function(quiz_add_test name)
     add_executable(${name} ${ARGN})
@@ -15,15 +15,20 @@ function(quiz_discover_tests_with_clients name filter clients prefix)
     if(clients MATCHES "web")
         set(label end-to-end-web)
     endif()
+    # Windows finds Qt's DLLs only through the PATH.
+    set(dll_folders)
+    if(WIN32)
+        set(dll_folders DL_PATHS "${QUIZ_QT_DIR}/bin")
+    endif()
     catch_discover_tests(${name}
         TEST_SPEC "${filter}"
         TEST_PREFIX "${prefix}: "
         # Shown in reports. Also keeps these apart from the same tests with
         # other clients, which Catch2 would write to the same file.
         EXTRA_ARGS "--name=${clients}"
-        # Listed when the tests run, because on Windows that needs Qt's DLLs in
-        # the PATH.
+        # Listed when the tests run, not when they are built.
         DISCOVERY_MODE PRE_TEST
+        ${dll_folders}
         PROPERTIES TIMEOUT 120 ENVIRONMENT "QUIZ_CLIENTS=${clients}" LABELS ${label}
     )
 endfunction()
