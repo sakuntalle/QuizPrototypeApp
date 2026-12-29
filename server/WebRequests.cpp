@@ -2,6 +2,7 @@
 
 #include <boost/beast/websocket.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -17,6 +18,11 @@ namespace quiz
 
 		// Browsers send far less.
 		constexpr std::uint32_t kMaxHeaderBytes = 8 * 1024;
+
+		// How much of a file to send at once. The timeout is for each piece, so
+		// that a slow browser has the time to get a large file. Without a limit,
+		// Windows takes the whole file as one piece.
+		constexpr std::size_t kMaxPieceBytes = 256 * 1024;
 
 		// The body belongs to the files, which outlive every response.
 		using Response = http::response<http::span_body<const char>>;
@@ -90,6 +96,7 @@ namespace quiz
 
 			Response response = MakeResponse(parser.get(), files);
 			http::response_serializer<http::span_body<const char>> serializer(response);
+			serializer.limit(kMaxPieceBytes);
 			while (!serializer.is_done())
 			{
 				stream.expires_after(timeout);
