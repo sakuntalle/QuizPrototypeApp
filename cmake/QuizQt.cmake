@@ -9,3 +9,6 @@ if(NOT EMSCRIPTEN) # the web toolchain already has it
 endif()
 find_package(Qt6 ${QUIZ_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Quick QuickTest Test WebSockets)
 qt_standard_project_setup(REQUIRES 6.8)
+# On Windows, Qt has just set one folder for all programs. Use the same folders as
+# on the other systems instead, so that only the client is next to its copy of Qt.
+unset(CMAKE_RUNTIME_OUTPUT_DIRECTORY)

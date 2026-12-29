@@ -18,9 +18,6 @@ add_executable(EndToEndTests
 target_link_libraries(EndToEndTests PRIVATE
     Catch2::Catch2 Qt6::Gui Qt6::Test quiz_client_ui quiz_client_uiplugin Qt6::QuickTest)
 add_dependencies(EndToEndTests quiz_server)
-# Not in the folder of the client. On Windows that one has a copy of Qt with only
-# the parts that the client needs, and the tests need others.
-set_target_properties(EndToEndTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
 if(QUIZ_WEB_CLIENT)
     # The browsers are downloaded when these tests are built, not before.

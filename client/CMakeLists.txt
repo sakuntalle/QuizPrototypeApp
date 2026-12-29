@@ -32,7 +32,8 @@ set_target_properties(quiz_client PROPERTIES
 target_link_libraries(quiz_client PRIVATE quiz_client_ui quiz_client_uiplugin)
 
 if(WIN32)
-    # Puts the parts of Qt that it uses next to it, so that it can be started.
+    # Puts the parts of Qt that it uses next to it. Programs on Windows can't
+    # remember where their DLLs are, as they do on macOS and Linux.
     add_custom_command(TARGET quiz_client POST_BUILD
         COMMAND "${QUIZ_QT_DIR}/bin/windeployqt.exe" --verbose 0 --no-translations --no-compiler-runtime
             --qmldir "${CMAKE_CURRENT_SOURCE_DIR}" "$<TARGET_FILE:quiz_client>"
