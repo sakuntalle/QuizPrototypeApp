@@ -1,100 +1,62 @@
 # QuizApp
 
-A prototype two-player quiz game for Windows, written in C++ with MFC. A server
-pairs up connected players and sends them multiple-choice questions; each
-player answers in a desktop client.
+A multiplayer quiz game in C++23: a command-line server, and a Qt 6 client for
+macOS, Linux, Windows and the web.
+
+> **Work in progress.** The server, the desktop client and the web client work.
+> This replaces an older Windows-only version, which is still in the Git
+> history.
 
 ## How it works
 
-- **QuizServer** loads the questions into a SQLite database and listens for
-  players on `127.0.0.1:2016`.
-- **QuizClient** connects to the server with a player name. As soon as two
-  players are connected, the server starts a game between them. Each client
-  shows both players' names and a question with four answers, and tells the
-  player whether their answer was right.
+Players connect to the server and log in with a name. As soon as two players
+are waiting, the server starts a game between them: both get the same question
+with four answers. The server checks each answer and tells the player whether
+it was right. A game has one question for now.
 
-As a prototype, a game currently stops after the first question, and the score
-fields in the client are not updated yet. The server only listens on
-localhost, so the server and both clients run on the same machine.
+Clients and server exchange JSON messages over WebSockets, described in
+[protocol/Messages.h](protocol/Messages.h). The server also sends the web client
+to browsers, on the same port.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `QuizServer/` | The server app, its CMake file, and `QuizDB/` (the questions) |
-| `QuizClient/` | The client app and its CMake file |
-| `CommLayer/` | Networking and messages shared by both apps (Boost.Asio, Boost.Serialization) |
-| `DatabaseLayer/` | SQLite access used by the server, through a small wrapper around the SQLite C API |
-| `cmake/` | Build scripts that download SQLite and Boost |
-| `UnitTests/`, `AutomationTests/` | Placeholders; no tests yet |
+| `core/` | Matchmaking, lobbies and game rules, without networking, storage or UI |
+| `protocol/` | The messages between the clients and the server |
+| `storage/` | The questions, kept in SQLite |
+| `server/` | The server (Boost.Asio and Boost.Beast) |
+| `client/` | The client (Qt Quick and Qt WebSockets) |
+| `tests/` | Tests of each part, in a folder of the same name; `tests/e2e/` tests the real desktop and web clients, with the same tests for both, and plays whole games against the real server program |
+| `cmake/` | Build scripts, including the one that downloads the dependencies |
+| `docs/` | How to build and run everything |
 
-## Building
+## Building and running
 
-The project builds on Windows only, with MSVC, as 32-bit. It was written for
-Visual Studio 2013 (toolset v120) and Boost 1.60.
+You need CMake and a C++23 compiler. The build downloads the rest, including Qt.
+This builds the server and the desktop client, and starts the server:
 
-> The CMake build replaced the original Visual Studio 2013 solutions and has
-> not yet been tested on Windows. Reports and fixes are welcome.
-
-You need:
-
-- Windows, with Visual Studio 2013 or a later Visual Studio that has the v120
-  toolset installed
-- CMake 3.18 or later
-- An internet connection for the first configure, which downloads SQLite and
-  Boost (see below)
-
-From the repository root:
-
-```bat
-cmake -S . -B build -A Win32 -T v120
-cmake --build build --config Debug
+```sh
+cmake --workflow --preset desktop-binaries-debug
+build/desktop-binaries-debug/server/quiz_server --import-questions storage/SampleQuestions.txt
 ```
 
-The executables are written to `build\bin\Debug\` (or `Release\`). The build
-copies the question files to `build\bin\QuizDB\`, where the server looks for
-them.
+The full guide is in
+[docs/building-and-running.md](docs/building-and-running.md): what to install on
+macOS, Linux and Windows, the web client, playing from several computers, and
+the tests.
 
-### SQLite
+Connections are not encrypted yet, so don't open the server to the internet.
 
-SQLite is not included in this repository. The first time you configure a
-build folder, CMake downloads the SQLite 3.13.0 amalgamation (2 MB, checked
-against a pinned SHA-256) from sqlite.org into `build\_deps\sqlite\` and
-compiles it into the server. To use a copy you already have, pass
-`-DQUIZ_SQLITE_DIR=<folder with sqlite3.c and sqlite3.h>`.
+## Question files
 
-### Boost
-
-Boost 1.60.0 is not included in this repository. The first time you configure
-a build folder, CMake downloads the Boost 1.60.0 source release (71 MB, checked
-against its official SHA-256), and builds the four libraries the apps use:
-system, serialization, date_time and regex. This takes a few minutes and
-happens once per build folder. The download and its build stay in
-`build\_deps\boost\`.
-
-To use a Boost you already have instead, unpack it to `External\boost_1_60_0`
-(git ignores that folder) or pass `-DQUIZ_BOOST_ROOT=<boost folder>`, with its
-compiled libraries in `<boost folder>\stage\lib` (or set
-`QUIZ_BOOST_LIBRARYDIR`). To build those libraries yourself:
-
-```bat
-cd <boost folder>
-bootstrap.bat
-b2 toolset=msvc-12.0 address-model=32 link=static runtime-link=shared threading=multi variant=debug,release --with-system --with-serialization --with-date_time --with-regex stage
-```
-
-Pass `-DQUIZ_FETCH_BOOST=OFF` to turn off the automatic download.
-
-## Questions
-
-The questions live in `QuizServer/QuizDB/Questions.txt`, one per line:
+One question per line:
 
 ```
 question,answer 1,answer 2,answer 3,answer 4,index of the correct answer (0-3)
 ```
 
-Commas separate the fields, so questions and answers cannot contain commas.
-The server rebuilds `Quiz.db` from this file every time it starts.
+Commas separate the fields, so questions and answers can't contain commas.
 
 ## Third-party code
 
@@ -102,8 +64,14 @@ This repository contains no third-party code. The build downloads these:
 
 | Component | License |
 | --- | --- |
-| [SQLite](https://www.sqlite.org/) 3.13.0 | Public domain |
-| [Boost](https://www.boost.org/) 1.60.0 | Boost Software License 1.0 |
+| [Boost](https://www.boost.org/) 1.92.0 | Boost Software License 1.0 |
+| [Qt](https://www.qt.io/) 6.12.1, for the client | LGPLv3 (GPLv3 for web builds) |
+| [Emscripten](https://emscripten.org/) 5.0.5, for building the web client | MIT License and University of Illinois/NCSA License |
+| [SQLite](https://www.sqlite.org/) 3.55.0 | Public domain |
+| [Catch2](https://github.com/catchorg/Catch2) 3.16.1, for the tests | Boost Software License 1.0 |
+| [Python](https://github.com/astral-sh/python-build-standalone) 3.13.18, for building the web client | Python Software Foundation License |
+| [Node.js](https://nodejs.org/) 24.19.0, for building and testing the web client | MIT License |
+| [Playwright](https://playwright.dev/) 1.66.1, for the tests of the web client | Apache License 2.0 |
 
 ## License
 

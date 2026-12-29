@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<!-- Keeps the page at the size of the screen on phones. -->
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Quiz</title>
+	<link rel="icon" href="data:,">
+	<style>
+		/* The colours are those of Theme.qml. */
+		html, body { height: 100%; margin: 0; overflow: hidden; background: #f3f4f9; color: #5d6278; }
+		#screen { height: 100%; }
+		#status { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; font: 18px system-ui, sans-serif; }
+		#status[hidden] { display: none; }
+		@media (prefers-color-scheme: dark) {
+			html, body { background: #12141c; color: #a3a8bd; }
+		}
+	</style>
+</head>
+<body>
+	<div id="screen"></div>
+	<div id="status" role="status">Loading…<noscript> This game needs JavaScript.</noscript></div>
+
+	<script src="quiz_client.js"></script>
+	<script src="qtloader.js"></script>
+	<script>
+		const show = (text) => {
+			const status = document.getElementById('status');
+			status.textContent = text;
+			status.hidden = text === '';
+		};
+		const failed = () => show("The game can't run. Please reload the page, or try a newer browser.");
+
+		qtLoad({
+			qt: {
+				entryFunction: window.quiz_client_entry,
+				containerElements: [document.getElementById('screen')],
+				onLoaded: () => show(''),
+				onExit: failed,
+			},
+		}).catch((error) => {
+			console.error(error);
+			failed();
+		});
+	</script>
+</body>
+</html>

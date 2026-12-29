@@ -1,0 +1,278 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "desktop-binaries-debug",
+            "displayName": "Debug, the server and the desktop client",
+            "binaryDir": "${sourceDir}/build/desktop-binaries-debug",
+            "environment": {
+                "PATH": "${sourceDir}/build/deps/qt/bin${pathListSep}$penv{PATH}"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "server-only-debug",
+            "displayName": "Debug, without the client, so without Qt",
+            "inherits": "desktop-binaries-debug",
+            "binaryDir": "${sourceDir}/build/server-only-debug",
+            "cacheVariables": {
+                "QUIZ_BUILD_CLIENT": "OFF"
+            }
+        },
+        {
+            "name": "desktop-binaries-release",
+            "displayName": "Optimized, the server and the desktop client",
+            "inherits": "desktop-binaries-debug",
+            "binaryDir": "${sourceDir}/build/desktop-binaries-release",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "server-only-release",
+            "displayName": "Optimized, without the client, so without Qt",
+            "inherits": "desktop-binaries-release",
+            "binaryDir": "${sourceDir}/build/server-only-release",
+            "cacheVariables": {
+                "QUIZ_BUILD_CLIENT": "OFF"
+            }
+        },
+        {
+            "name": "sanitize",
+            "displayName": "Debug, with memory and undefined behaviour checks",
+            "inherits": "desktop-binaries-debug",
+            "binaryDir": "${sourceDir}/build/sanitize",
+            "cacheVariables": {
+                "QUIZ_SANITIZE": "address,undefined"
+            }
+        },
+        {
+            "name": "sanitize-threads",
+            "displayName": "Debug, with checks for data races between threads (without the client, as Qt itself isn't built with them)",
+            "inherits": "desktop-binaries-debug",
+            "binaryDir": "${sourceDir}/build/sanitize-threads",
+            "cacheVariables": {
+                "QUIZ_SANITIZE": "thread",
+                "QUIZ_BUILD_CLIENT": "OFF"
+            }
+        },
+        {
+            "name": "web-debug",
+            "displayName": "Debug, the web client",
+            "binaryDir": "${sourceDir}/build/web-debug",
+            "toolchainFile": "${sourceDir}/cmake/QuizWebToolchain.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "web-release",
+            "displayName": "Optimized, the web client, small rather than quick to build",
+            "inherits": "web-debug",
+            "binaryDir": "${sourceDir}/build/web-release",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "MinSizeRel"
+            }
+        },
+        {
+            "name": "sanitize-web",
+            "displayName": "Debug, the web client, with memory and undefined behaviour checks",
+            "inherits": "web-debug",
+            "binaryDir": "${sourceDir}/build/sanitize-web",
+            "cacheVariables": {
+                "QUIZ_SANITIZE": "address,undefined"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "desktop-binaries-debug",
+            "configurePreset": "desktop-binaries-debug",
+            "jobs": 4,
+            "configuration": "Debug"
+        },
+        {
+            "name": "server-only-debug",
+            "configurePreset": "server-only-debug",
+            "jobs": 4,
+            "configuration": "Debug"
+        },
+        {
+            "name": "desktop-binaries-release",
+            "configurePreset": "desktop-binaries-release",
+            "jobs": 4,
+            "configuration": "Release"
+        },
+        {
+            "name": "server-only-release",
+            "configurePreset": "server-only-release",
+            "jobs": 4,
+            "configuration": "Release"
+        },
+        {
+            "name": "sanitize",
+            "configurePreset": "sanitize",
+            "jobs": 4,
+            "configuration": "Debug"
+        },
+        {
+            "name": "sanitize-threads",
+            "configurePreset": "sanitize-threads",
+            "jobs": 4,
+            "configuration": "Debug"
+        },
+        {
+            "name": "web-debug",
+            "configurePreset": "web-debug",
+            "jobs": 4
+        },
+        {
+            "name": "web-release",
+            "configurePreset": "web-release",
+            "jobs": 4
+        },
+        {
+            "name": "sanitize-web",
+            "configurePreset": "sanitize-web",
+            "jobs": 4
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "desktop-binaries-debug",
+            "configurePreset": "desktop-binaries-debug",
+            "output": {
+                "outputOnFailure": true
+            },
+            "configuration": "Debug"
+        },
+        {
+            "name": "server-only-debug",
+            "configurePreset": "server-only-debug",
+            "output": {
+                "outputOnFailure": true
+            },
+            "configuration": "Debug"
+        },
+        {
+            "name": "desktop-binaries-release",
+            "configurePreset": "desktop-binaries-release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "configuration": "Release"
+        },
+        {
+            "name": "server-only-release",
+            "configurePreset": "server-only-release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "configuration": "Release"
+        },
+        {
+            "name": "sanitize",
+            "configurePreset": "sanitize",
+            "output": {
+                "outputOnFailure": true
+            },
+            "configuration": "Debug"
+        },
+        {
+            "name": "sanitize-threads",
+            "configurePreset": "sanitize-threads",
+            "output": {
+                "outputOnFailure": true
+            },
+            "configuration": "Debug"
+        },
+        {
+            "name": "web-debug",
+            "configurePreset": "web-debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "web-release",
+            "configurePreset": "web-release",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "sanitize-web",
+            "configurePreset": "sanitize-web",
+            "output": {
+                "outputOnFailure": true
+            }
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "desktop-binaries-debug",
+            "steps": [
+                { "type": "configure", "name": "desktop-binaries-debug" },
+                { "type": "build", "name": "desktop-binaries-debug" }
+            ]
+        },
+        {
+            "name": "server-only-debug",
+            "steps": [
+                { "type": "configure", "name": "server-only-debug" },
+                { "type": "build", "name": "server-only-debug" }
+            ]
+        },
+        {
+            "name": "desktop-binaries-release",
+            "steps": [
+                { "type": "configure", "name": "desktop-binaries-release" },
+                { "type": "build", "name": "desktop-binaries-release" }
+            ]
+        },
+        {
+            "name": "server-only-release",
+            "steps": [
+                { "type": "configure", "name": "server-only-release" },
+                { "type": "build", "name": "server-only-release" }
+            ]
+        },
+        {
+            "name": "sanitize",
+            "steps": [
+                { "type": "configure", "name": "sanitize" },
+                { "type": "build", "name": "sanitize" }
+            ]
+        },
+        {
+            "name": "sanitize-threads",
+            "steps": [
+                { "type": "configure", "name": "sanitize-threads" },
+                { "type": "build", "name": "sanitize-threads" }
+            ]
+        },
+        {
+            "name": "web-debug",
+            "steps": [
+                { "type": "configure", "name": "web-debug" },
+                { "type": "build", "name": "web-debug" }
+            ]
+        },
+        {
+            "name": "web-release",
+            "steps": [
+                { "type": "configure", "name": "web-release" },
+                { "type": "build", "name": "web-release" }
+            ]
+        },
+        {
+            "name": "sanitize-web",
+            "steps": [
+                { "type": "configure", "name": "sanitize-web" },
+                { "type": "build", "name": "sanitize-web" }
+            ]
+        }
+    ]
+}

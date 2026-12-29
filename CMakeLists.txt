@@ -1,119 +1,105 @@
-# QuizApp: an MFC quiz server and client.
+# QuizApp: a multiplayer quiz server and its clients, in C++23.
 #
-# Windows only for now: both apps use MFC. The code was written for Visual
-# Studio 2013 (toolset v120) as a 32-bit build.
+#   cmake --workflow --preset desktop-binaries-debug
+#   ctest --preset desktop-binaries-debug
 #
-# Build from a Developer Command Prompt, out of the source tree:
-#
-#   cmake -S . -B build -A Win32 -T v120
-#   cmake --build build --config Debug
-#
-# The executables end up in build/bin/<Config>/.
-#
-# SQLite 3.13.0 is not kept in this repository either: the first configure
-# downloads it into the build tree (see cmake/QuizFetchSqlite.cmake), unless
-# QUIZ_SQLITE_DIR points at a folder with sqlite3.c and sqlite3.h.
-#
-# Boost 1.60.0 is not kept in this repository. If it is not in
-# External/boost_1_60_0 (ignored by git) or wherever QUIZ_BOOST_ROOT points,
-# the first configure downloads it into the build tree and builds the
-# libraries the apps need (see cmake/QuizFetchBoost.cmake). That takes a few
-# minutes; later configures reuse it. Turn QUIZ_FETCH_BOOST off to stop the
-# download and use only a Boost you provide.
+# The first configure downloads Qt, Boost, SQLite and Catch2 (see
+# cmake/QuizDownloads.cmake).
 
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.25)
 
 project(QuizApp LANGUAGES CXX)
 
-if(NOT WIN32 OR NOT MSVC)
-    message(FATAL_ERROR
-        "QuizApp only builds on Windows with MSVC for now (it uses MFC).")
+# The oldest compilers that we test with. Older ones may accept C++23 and still
+# lack parts of it, which would end the build with an error that's hard to read.
+# The web client needs no check, as its compiler is one that the build downloads.
+set(oldest_GNU 15)
+set(oldest_AppleClang 21)
+set(oldest_MSVC 19.50) # the first one of Visual Studio 2026
+if(NOT EMSCRIPTEN)
+    set(oldest "${oldest_${CMAKE_CXX_COMPILER_ID}}")
+    if(NOT oldest)
+        message(WARNING "QuizApp isn't tested with this compiler (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}).")
+    elseif(CMAKE_CXX_COMPILER_VERSION VERSION_LESS oldest)
+        message(FATAL_ERROR "This compiler is too old: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}. "
+            "QuizApp needs GCC ${oldest_GNU}, Apple Clang ${oldest_AppleClang}, "
+            "Visual Studio 2026 (MSVC ${oldest_MSVC}), or later.")
+    endif()
 endif()
 
-enable_language(C RC)
+option(QUIZ_BUILD_CLIENT "Build the client" ON)
+option(QUIZ_BUILD_TESTS "Build the tests" ON)
+set(QUIZ_WEB_CLIENT ""
+    CACHE PATH "Set by the web build, when it builds the end-to-end tests of its client: the folder with that client")
+mark_as_advanced(QUIZ_WEB_CLIENT)
+set(QUIZ_SANITIZE ""
+    CACHE STRING "Checks to run the code with: address,undefined or thread; empty for none")
 
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR
-        "QuizApp must be built as 32-bit, the only configuration it was "
-        "written and tested for. With a Visual Studio generator, pass "
-        "-A Win32.")
-endif()
-
-set(QUIZ_EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External")
-
-set(QUIZ_BOOST_ROOT "${QUIZ_EXTERNAL_DIR}/boost_1_60_0"
-    CACHE PATH "Boost root directory (contains the boost/ headers folder)")
-option(QUIZ_FETCH_BOOST
-    "Download and build Boost 1.60.0 if QUIZ_BOOST_ROOT has no Boost" ON)
-
-if(EXISTS "${QUIZ_BOOST_ROOT}/boost/version.hpp")
-    set(QUIZ_BOOST_LIBRARYDIR "${QUIZ_BOOST_ROOT}/stage/lib"
-        CACHE PATH "Directory containing the compiled Boost libraries")
-elseif(QUIZ_FETCH_BOOST)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/QuizFetchBoost.cmake")
-    quiz_fetch_boost()
+# Compiler settings for all of our own code.
+add_library(quiz_settings INTERFACE)
+target_compile_features(quiz_settings INTERFACE cxx_std_23)
+target_include_directories(quiz_settings INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+if(MSVC)
+    target_compile_options(quiz_settings INTERFACE /W4 /utf-8 /bigobj)
 else()
-    message(FATAL_ERROR
-        "Boost headers not found in ${QUIZ_BOOST_ROOT}. Set QUIZ_BOOST_ROOT "
-        "to a Boost 1.60.0 folder, or turn QUIZ_FETCH_BOOST on to download "
-        "and build it automatically.")
+    target_compile_options(quiz_settings INTERFACE -Wall -Wextra -Wpedantic)
+    # GCC doesn't have this one. Visual Studio's /W4 includes it.
+    target_compile_options(quiz_settings INTERFACE $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wunreachable-code>)
+endif()
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT EMSCRIPTEN)
+    enable_language(C) # for SQLite
 endif()
 
-file(GLOB QUIZ_BOOST_SYSTEM_LIBS "${QUIZ_BOOST_LIBRARYDIR}/libboost_system-*.lib")
-if(NOT QUIZ_BOOST_SYSTEM_LIBS)
-    message(FATAL_ERROR
-        "No compiled Boost libraries found in ${QUIZ_BOOST_LIBRARYDIR}. "
-        "Build them with b2 (see cmake/QuizFetchBoost.cmake for the "
-        "command), or set QUIZ_BOOST_LIBRARYDIR to where they are.")
+# Set globally, so that it covers the third-party code too.
+if(QUIZ_SANITIZE)
+    if(MSVC)
+        if(NOT QUIZ_SANITIZE MATCHES "address")
+            message(FATAL_ERROR "Visual Studio's compiler can only check for memory errors, not \"${QUIZ_SANITIZE}\".")
+        endif()
+        message(STATUS "Checking only for memory errors, as Visual Studio's compiler has no other checks")
+        add_compile_options(/fsanitize=address)
+        # These don't work together with the checks.
+        string(REGEX REPLACE "[/-]RTC[1csu]+" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+        string(REGEX REPLACE "[/-]RTC[1csu]+" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+        string(REGEX REPLACE "/INCREMENTAL(:YES)?" "/INCREMENTAL:NO" CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG}")
+        # Checks inside strings and vectors need every library to have them, and
+        # the downloaded Qt doesn't.
+        add_compile_definitions(_DISABLE_STL_ANNOTATION)
+    else()
+        add_compile_options("-fsanitize=${QUIZ_SANITIZE}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
+        add_link_options("-fsanitize=${QUIZ_SANITIZE}")
+        if(EMSCRIPTEN)
+            # The checks need far more memory than a program usually gets.
+            add_link_options(-sALLOW_MEMORY_GROWTH)
+        endif()
+    endif()
 endif()
 
-# Boost 1.60 predates Visual Studio 2017 and names its libraries after the
-# compiler version (vc120 for VS 2013), so newer compilers may not link.
-if(NOT MSVC_VERSION EQUAL 1800)
-    message(WARNING
-        "This compiler is MSVC_VERSION ${MSVC_VERSION}, but the project and "
-        "Boost 1.60 target Visual Studio 2013 (1800). If Boost fails to "
-        "build or link, configure with -T v120 or use a newer Boost.")
+include(cmake/QuizDependencies.cmake)
+if(QUIZ_BUILD_CLIENT)
+    include(cmake/QuizQt.cmake)
 endif()
 
-# SQLite 3.13.0, compiled from its amalgamation into a static library. It is
-# downloaded into the build tree unless QUIZ_SQLITE_DIR points at a folder
-# that already has sqlite3.c and sqlite3.h.
-set(QUIZ_SQLITE_DIR ""
-    CACHE PATH "Folder with the SQLite amalgamation; empty to download it")
-if(NOT QUIZ_SQLITE_DIR)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/QuizFetchSqlite.cmake")
-    quiz_fetch_sqlite()
+# Warnings are errors in our own code: everything below, but not the third-party
+# code above. "cmake --preset <name> --compile-no-warning-as-error" turns it off,
+# such as for a compiler that is newer than ours.
+set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
+
+add_subdirectory(protocol)
+# The rest is only for the server, which never runs in a browser.
+if(NOT EMSCRIPTEN)
+    add_subdirectory(core)
+    add_subdirectory(storage)
+    add_subdirectory(server)
 endif()
-if(NOT EXISTS "${QUIZ_SQLITE_DIR}/sqlite3.c")
-    message(FATAL_ERROR "sqlite3.c not found in ${QUIZ_SQLITE_DIR}.")
+if(QUIZ_BUILD_CLIENT)
+    add_subdirectory(client)
 endif()
 
-add_library(quiz_sqlite3 STATIC "${QUIZ_SQLITE_DIR}/sqlite3.c")
-target_include_directories(quiz_sqlite3 PUBLIC "${QUIZ_SQLITE_DIR}")
-
-# Use MFC as a shared DLL, as the original Visual Studio projects did.
-set(CMAKE_MFC_FLAG 2)
-
-# Both executables go to bin/<Config>/, next to each other, for every generator.
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
-
-# Settings shared by both MFC applications.
-function(quiz_configure_mfc_app target)
-    # Shared MFC DLL, Unicode build. _AFXDLL is also what makes non-Visual
-    # Studio generators (Ninja, NMake) link the MFC DLL.
-    set_target_properties(${target} PROPERTIES
-        VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:${target}>")
-    target_compile_definitions(${target} PRIVATE _AFXDLL UNICODE _UNICODE)
-    target_compile_options(${target} PRIVATE /W3 /sdl)
-    # The Unicode MFC entry point lives in the MFC library, so name it.
-    target_link_options(${target} PRIVATE /ENTRY:wWinMainCRTStartup)
-
-    # Boost libraries (system, serialization, date_time, regex) are linked by
-    # Boost's auto-linking pragmas, so only the search path is needed here.
-    target_include_directories(${target} SYSTEM PRIVATE "${QUIZ_BOOST_ROOT}")
-    target_link_directories(${target} PRIVATE "${QUIZ_BOOST_LIBRARYDIR}")
-endfunction()
-
-add_subdirectory(QuizServer)
-add_subdirectory(QuizClient)
+if(QUIZ_BUILD_TESTS)
+    enable_testing()
+    include(cmake/QuizTests.cmake)
+    add_subdirectory(tests)
+endif()

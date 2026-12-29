@@ -1,0 +1,81 @@
+import QtQuick
+import QtQuick.Layouts
+
+FocusScope {
+    id: root
+
+    required property GameClient client
+    required property string defaultServer
+
+    function connectToServer() {
+        root.client.connectToServer(serverField.text, nameField.text)
+    }
+
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 340)
+        spacing: 18
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 6
+            spacing: 4
+
+            QuizText {
+                text: qsTr("Quiz")
+                font.pixelSize: 32
+                font.weight: Font.Bold
+            }
+            QuizText {
+                Layout.fillWidth: true
+                text: qsTr("Play against someone else, live.")
+                color: Theme.mutedText
+                font.pixelSize: 15
+            }
+        }
+
+        QuizField {
+            id: nameField
+
+            Layout.fillWidth: true
+            label: qsTr("Your name")
+            maximumLength: 32
+            initialFocus: true
+            onAccepted: root.connectToServer()
+        }
+
+        QuizField {
+            id: serverField
+
+            Layout.fillWidth: true
+            label: qsTr("Server")
+            text: root.defaultServer
+            onAccepted: root.connectToServer()
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: problemText.implicitHeight + 20
+            visible: root.client.problem !== ""
+            radius: Theme.radius
+            color: Theme.wrongSurface
+
+            QuizText {
+                id: problemText
+
+                anchors.verticalCenter: parent.verticalCenter
+                x: 12
+                width: parent.width - 24
+                text: root.client.problem
+                color: Theme.wrong
+                font.pixelSize: 14
+            }
+        }
+
+        QuizButton {
+            Layout.alignment: Qt.AlignRight
+            text: qsTr("Connect")
+            onClicked: root.connectToServer()
+        }
+    }
+}

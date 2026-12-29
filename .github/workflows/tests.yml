@@ -1,0 +1,109 @@
+name: Tests
+
+# Every push to a pull request, and master after a merge. Other branches would
+# be tested twice, once for the push and once for their pull request.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push cancels the tests that are still running for the one before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.system }} (${{ matrix.preset }})
+    # Named versions, not "latest", so that a new system is a change of ours.
+    runs-on: ${{ fromJSON('{"Linux":"ubuntu-26.04","macOS":"macos-26","Windows":"windows-2025-vs2026"}')[matrix.system] }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [Linux, macOS, Windows]
+        # The optimized builds are tested only on master, not in pull requests.
+        preset: ${{ fromJSON(github.event_name == 'push' && '["desktop-binaries-debug", "desktop-binaries-release"]' || '["desktop-binaries-debug"]') }}
+        include:
+          # Checks for memory errors, and for data races.
+          - { system: Linux, preset: sanitize }
+          - { system: Windows, preset: sanitize }
+          - { system: Linux, preset: sanitize-threads }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the system libraries that Qt uses
+        if: runner.os == 'Linux' && matrix.preset != 'sanitize-threads'
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libgl-dev libopengl-dev libegl1 libglib2.0-0t64 libdbus-1-3 libfontconfig1
+          libsm6 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1
+          libxcb-shape0 libwayland-cursor0 libwayland-egl1
+      - name: Keep the downloaded dependencies for the next run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/deps
+          # sanitize-threads has no Qt, so what it keeps isn't enough for the others.
+          key: ${{ matrix.preset == 'sanitize-threads' && 'server' || 'desktop' }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/QuizDownloads.cmake') }}
+      # As in "Developer PowerShell for VS". The checks need a DLL from there.
+      - name: Find Visual Studio's compiler
+        if: runner.os == 'Windows' && matrix.preset == 'sanitize'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $version = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").Trim()
+          "$vs\VC\Tools\MSVC\$version\bin\Hostx64\x64" >> $env:GITHUB_PATH
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - name: Test
+        # Takes a minute or two. Without this, a test that hangs would use up
+        # the time of the whole job.
+        timeout-minutes: 15
+        run: ctest --preset ${{ matrix.preset }}
+
+  web:
+    name: Web (${{ matrix.preset }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The optimized build only on master, as above.
+        preset: ${{ fromJSON(github.event_name == 'push' && '["web-release", "sanitize-web"]' || '["web-debug", "sanitize-web"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # For the desktop clients that the web clients play against.
+      - name: Install the system libraries that Qt uses
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libgl-dev libopengl-dev libegl1 libglib2.0-0t64 libdbus-1-3 libfontconfig1
+          libsm6 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1
+          libxcb-shape0 libwayland-cursor0 libwayland-egl1
+      - name: Keep the downloaded dependencies for the next run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/deps
+          key: web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/QuizDownloads.cmake', 'cmake/QuizFetchBrowsers.cmake') }}
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - name: Install the system libraries that the browsers use
+        run: sudo build/deps/node/*/bin/node build/deps/playwright/package/cli.js install-deps chromium webkit
+      - name: Test with Chrome's engine
+        timeout-minutes: 15
+        run: ctest --preset ${{ matrix.preset }} --parallel 3
+        env:
+          QUIZ_BROWSER: chromium
+      - name: Test with Safari's engine
+        timeout-minutes: 15
+        # Also when the other one fails. One browser is enough for the checks of
+        # sanitize-web, as they are about our code.
+        if: (success() || failure()) && matrix.preset != 'sanitize-web'
+        run: ctest --preset ${{ matrix.preset }} --parallel 3 --no-tests=error --label-regex end-to-end-web
+        env:
+          QUIZ_BROWSER: webkit
