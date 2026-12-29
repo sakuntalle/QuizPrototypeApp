@@ -177,7 +177,7 @@ client.
 The server sends it to browsers, if you say where it is:
 
 ```sh
-build/desktop-binaries-debug/server/quiz_server --web-client build/web-release/client/site
+build/desktop-binaries-debug/server/quiz_server --web-client build/web-debug/client/site
 ```
 
 Then open <http://localhost:2016>. The page and the game use the same address, so
