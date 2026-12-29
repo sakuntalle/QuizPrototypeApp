@@ -28,8 +28,8 @@ Run all commands from the root of the repository, unless they say otherwise.
 You install only CMake and a C++23 compiler, and on Linux also some system
 libraries. The build downloads everything else by itself.
 
-**macOS:** Xcode or its command-line tools (`xcode-select --install`), and CMake
-3.25 or later, for example with `brew install cmake`. Tested with Apple Clang 21.
+**macOS:** Xcode or its command-line tools (`xcode-select --install`), with Apple
+Clang 21 or later, and CMake 3.25 or later, for example with `brew install cmake`.
 
 **Linux:** On Ubuntu 26.04:
 
@@ -41,13 +41,12 @@ sudo apt install g++ cmake \
 ```
 
 The packages after `cmake` are system libraries that Qt uses. On another
-distribution, install the same libraries, CMake 3.25 or later, and a compiler with
-full C++23 support. Tested with GCC 15.
+distribution, install the same libraries, CMake 3.25 or later, and GCC 15 or later.
 
-**Windows:** Visual Studio 2026 with the "Desktop development with C++" workload.
-It includes CMake. Visual Studio also adds a terminal to the Start menu, called
-"Developer PowerShell for VS". Use that one for all the commands in this guide,
-because an ordinary terminal doesn't find CMake and the compiler.
+**Windows:** Visual Studio 2026 or later, with the "Desktop development with C++"
+workload. It includes CMake. Visual Studio also adds a terminal to the Start menu,
+called "Developer PowerShell for VS". Use that one for all the commands in this
+guide, because an ordinary terminal doesn't find CMake and the compiler.
 
 ### What the build downloads
 

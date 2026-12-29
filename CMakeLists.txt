@@ -10,6 +10,23 @@ cmake_minimum_required(VERSION 3.25)
 
 project(QuizApp LANGUAGES CXX)
 
+# The oldest compilers that we test with. Older ones may accept C++23 and still
+# lack parts of it, which would end the build with an error that's hard to read.
+# The web client needs no check, as its compiler is one that the build downloads.
+set(oldest_GNU 15)
+set(oldest_AppleClang 21)
+set(oldest_MSVC 19.50) # the first one of Visual Studio 2026
+if(NOT EMSCRIPTEN)
+    set(oldest "${oldest_${CMAKE_CXX_COMPILER_ID}}")
+    if(NOT oldest)
+        message(WARNING "QuizApp isn't tested with this compiler (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}).")
+    elseif(CMAKE_CXX_COMPILER_VERSION VERSION_LESS oldest)
+        message(FATAL_ERROR "This compiler is too old: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}. "
+            "QuizApp needs GCC ${oldest_GNU}, Apple Clang ${oldest_AppleClang}, "
+            "Visual Studio 2026 (MSVC ${oldest_MSVC}), or later.")
+    endif()
+endif()
+
 option(QUIZ_BUILD_CLIENT "Build the client" ON)
 option(QUIZ_BUILD_TESTS "Build the tests" ON)
 set(QUIZ_WEB_CLIENT ""

@@ -18,7 +18,8 @@ concurrency:
 jobs:
   test:
     name: ${{ matrix.system }} (${{ matrix.preset }})
-    runs-on: ${{ fromJSON('{"Linux":"ubuntu-latest","macOS":"macos-latest","Windows":"windows-latest"}')[matrix.system] }}
+    # Named versions, not "latest", so that a new system is a change of ours.
+    runs-on: ${{ fromJSON('{"Linux":"ubuntu-26.04","macOS":"macos-26","Windows":"windows-2025-vs2026"}')[matrix.system] }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -66,7 +67,7 @@ jobs:
 
   web:
     name: Web (${{ matrix.preset }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
