@@ -1,6 +1,7 @@
 #include "core/GameHub.h"
 #include "server/GameServer.h"
 #include "server/Options.h"
+#include "server/WebFiles.h"
 #include "storage/QuestionFile.h"
 #include "storage/SqliteQuestionStore.h"
 
@@ -9,6 +10,7 @@
 #include <chrono>
 #include <csignal>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <expected>
@@ -61,6 +63,17 @@ namespace
 		return imported;
 	}
 
+	// Where to open the web client on this computer.
+	std::string WebAddress(const boost::asio::ip::address& address, std::uint16_t port)
+	{
+		if (address.is_unspecified() || address.is_loopback())
+		{
+			return std::format("http://localhost:{}", port);
+		}
+		return address.is_v6() ? std::format("http://[{}]:{}", address.to_string(), port)
+			: std::format("http://{}:{}", address.to_string(), port);
+	}
+
 	std::expected<void, std::string> Run(const quiz::Options& options)
 	{
 		quiz::GameServer::Settings settings;
@@ -70,6 +83,16 @@ namespace
 		if (badAddress)
 		{
 			return std::unexpected(std::format("{} is not an IP address", options.address));
+		}
+
+		if (options.webClient)
+		{
+			auto webFiles = quiz::WebFiles::Load(*options.webClient);
+			if (!webFiles)
+			{
+				return std::unexpected(webFiles.error());
+			}
+			settings.webFiles = std::move(*webFiles);
 		}
 
 		auto questions = LoadQuestions(options);
@@ -92,6 +115,10 @@ namespace
 			return std::unexpected(port.error());
 		}
 		std::println("listening on {} port {}, with {} questions", options.address, *port, questionCount);
+		if (options.webClient)
+		{
+			std::println("to play in a browser, open {}", WebAddress(settings.address, *port));
+		}
 		std::fflush(stdout);
 
 		boost::asio::signal_set signals(context, SIGINT, SIGTERM);

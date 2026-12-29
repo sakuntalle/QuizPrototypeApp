@@ -6,6 +6,10 @@ add_library(quiz_server_lib STATIC
     Options.h
     Session.cpp
     Session.h
+    WebFiles.cpp
+    WebFiles.h
+    WebRequests.cpp
+    WebRequests.h
 )
 target_link_libraries(quiz_server_lib PUBLIC quiz_boost quiz_core quiz_settings)
 

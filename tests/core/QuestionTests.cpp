@@ -1,6 +1,6 @@
 #include "core/Question.h"
 
-#include <gtest/gtest.h>
+#include <catch2/catch_test_macros.hpp>
 
 using quiz::Question;
 
@@ -17,26 +17,26 @@ namespace
 	}
 }
 
-TEST(Question, ValidityCoversEveryField)
+TEST_CASE("A question is only valid if every field is", "[question]")
 {
-	EXPECT_TRUE(kValid.IsValid());
-	EXPECT_FALSE(Question{}.IsValid());
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.text.clear(); }));
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.options[3].clear(); }));
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.correctOption = 4; }));
+	CHECK(kValid.IsValid());
+	CHECK_FALSE(Question{}.IsValid());
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.text.clear(); }));
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.options[3].clear(); }));
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.correctOption = 4; }));
 }
 
-TEST(Question, TextHasALimit)
+TEST_CASE("The text of a question has a limit", "[question]")
 {
-	EXPECT_TRUE(IsValidAfter([](Question& question) { question.text.assign(Question::kMaxTextBytes, 'a'); }));
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.text.assign(Question::kMaxTextBytes + 1, 'a'); }));
-	EXPECT_TRUE(IsValidAfter([](Question& question) { question.options[0].assign(Question::kMaxOptionBytes, 'a'); }));
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.options[0].assign(Question::kMaxOptionBytes + 1, 'a'); }));
+	CHECK(IsValidAfter([](Question& question) { question.text.assign(Question::kMaxTextBytes, 'a'); }));
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.text.assign(Question::kMaxTextBytes + 1, 'a'); }));
+	CHECK(IsValidAfter([](Question& question) { question.options[0].assign(Question::kMaxOptionBytes, 'a'); }));
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.options[0].assign(Question::kMaxOptionBytes + 1, 'a'); }));
 }
 
-TEST(Question, TextHasToBeUtf8)
+TEST_CASE("The text of a question has to be UTF-8", "[question]")
 {
-	EXPECT_TRUE(IsValidAfter([](Question& question) { question.text = "Cât fac 2 + 2?"; }));
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.text = "C\xe2t fac 2 + 2?"; }));
-	EXPECT_FALSE(IsValidAfter([](Question& question) { question.options[2] = "\xff"; }));
+	CHECK(IsValidAfter([](Question& question) { question.text = "Cât fac 2 + 2?"; }));
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.text = "C\xe2t fac 2 + 2?"; }));
+	CHECK_FALSE(IsValidAfter([](Question& question) { question.options[2] = "\xff"; }));
 }

@@ -31,10 +31,23 @@ set_target_properties(quiz_client PROPERTIES
 )
 target_link_libraries(quiz_client PRIVATE quiz_client_ui quiz_client_uiplugin)
 
+if(WIN32)
+    # Puts the parts of Qt that it uses next to it, so that it can be started.
+    add_custom_command(TARGET quiz_client POST_BUILD
+        COMMAND "${QUIZ_QT_DIR}/bin/windeployqt.exe" --verbose 0 --no-translations --no-compiler-runtime
+            --qmldir "${CMAKE_CURRENT_SOURCE_DIR}" "$<TARGET_FILE:quiz_client>"
+        VERBATIM)
+endif()
+
 if(EMSCRIPTEN)
     target_sources(quiz_client PRIVATE WebPage.cpp WebPage.h)
     # Everything that a web server has to offer, except for quiz_client.html,
     # Qt's own page. Ours is index.html.
     set_target_properties(quiz_client PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/site")
     configure_file(web/index.html site/index.html COPYONLY)
+    if(QUIZ_SANITIZE)
+        # With checks, Emscripten ends programs when main() returns. For Qt that
+        # is right after the start.
+        target_link_options(quiz_client PRIVATE -sEXIT_RUNTIME=0)
+    endif()
 endif()

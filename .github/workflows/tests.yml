@@ -17,116 +17,87 @@ concurrency:
 
 jobs:
   test:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.system }} (${{ matrix.preset }})
+    runs-on: ${{ fromJSON('{"Linux":"ubuntu-latest","macOS":"macos-latest","Windows":"windows-latest"}')[matrix.system] }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        system: [Linux, macOS, Windows]
+        # The optimized builds are tested only on master, not in pull requests.
+        preset: ${{ fromJSON(github.event_name == 'push' && '["desktop-binaries-debug", "desktop-binaries-release"]' || '["desktop-binaries-debug"]') }}
         include:
-          - { name: Linux, os: ubuntu-latest, preset: debug }
-          - { name: Linux (memory checks), os: ubuntu-latest, preset: sanitize }
-          - { name: Linux (data race checks), os: ubuntu-latest, preset: sanitize-threads }
-          - { name: macOS, os: macos-latest, preset: debug }
-          - { name: Windows, os: windows-latest, preset: debug }
+          # Checks for memory errors, and for data races.
+          - { system: Linux, preset: sanitize }
+          - { system: Windows, preset: sanitize }
+          - { system: Linux, preset: sanitize-threads }
     steps:
       - uses: actions/checkout@v7
-      - name: Install Qt
+      - name: Install the system libraries that Qt uses
+        if: runner.os == 'Linux' && matrix.preset != 'sanitize-threads'
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libgl-dev libopengl-dev libegl1 libglib2.0-0t64 libdbus-1-3 libfontconfig1
+          libsm6 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1
+          libxcb-shape0 libwayland-cursor0 libwayland-egl1
+      - name: Keep the downloaded Qt for the next run
         if: matrix.preset != 'sanitize-threads'
-        uses: jurplel/install-qt-action@v4
+        uses: actions/cache@v4
         with:
-          version: 6.12.1
-          modules: qtwebsockets
-          cache: true
-          # The latest release, 3.3.0, can't find Qt 6.11 and later for Windows.
-          # Go back to releases once there is a newer one.
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
+          path: build/deps
+          key: qt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/QuizDownloads.cmake') }}
+      # As in "Developer PowerShell for VS". The checks need a DLL from there.
+      - name: Find Visual Studio's compiler
+        if: runner.os == 'Windows' && matrix.preset == 'sanitize'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $version = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").Trim()
+          "$vs\VC\Tools\MSVC\$version\bin\Hostx64\x64" >> $env:GITHUB_PATH
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
-        env:
-          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
   web:
-    name: Web
+    name: Web (${{ matrix.preset }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      # The version that Qt 6.12 for WebAssembly is built with.
-      EMSCRIPTEN_VERSION: 5.0.5
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The optimized build only on master, as above.
+        preset: ${{ fromJSON(github.event_name == 'push' && '["web-release", "sanitize-web"]' || '["web-debug", "sanitize-web"]') }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+      # For the desktop clients that the web clients play against.
+      - name: Install the system libraries that Qt uses
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libgl-dev libopengl-dev libegl1 libglib2.0-0t64 libdbus-1-3 libfontconfig1
+          libsm6 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1
+          libxcb-shape0 libwayland-cursor0 libwayland-egl1
+      - name: Keep the downloaded Emscripten, Qt and browsers for the next run
+        uses: actions/cache@v4
         with:
-          version: 6.12.1
-          target: wasm
-          arch: wasm_singlethread
-          modules: qtwebsockets
-          cache: true
-          # As above.
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
-      - name: Install Emscripten
-        run: |
-          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
-          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
+          path: build/deps
+          key: web-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/QuizDownloads.cmake', 'tests/e2e/web/package-lock.json') }}
       - name: Configure
-        run: |
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          cmake --preset web -DCMAKE_TOOLCHAIN_FILE="$QT_ROOT_DIR/lib/cmake/Qt6/qt.toolchain.cmake"
+        run: cmake --preset ${{ matrix.preset }}
       - name: Build
-        run: cmake --build --preset web --parallel 4
-      - name: Test
-        run: ctest --preset web
-      - name: Keep the web client for the next job
-        uses: actions/upload-artifact@v4
-        with:
-          name: web-client
-          path: build/web/client/site
-          if-no-files-found: error
-
-  together:
-    name: Desktop and web together
-    needs: web
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Get the web client
-        uses: actions/download-artifact@v4
-        with:
-          name: web-client
-          path: web-client
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: 6.12.1
-          modules: qtwebsockets
-          cache: true
-          # As above.
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
-      - name: Install the browsers
-        working-directory: tests/e2e/web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
-      - name: Configure
-        run: cmake --preset debug -DQUIZ_WEB_CLIENT="$PWD/web-client"
-        env:
-          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
-      - name: Build
-        run: cmake --build --preset debug --parallel 4 --target EndToEndTests
+        run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - name: Install the system libraries that the browsers use
+        run: sudo build/deps/node/*/bin/node tests/e2e/web/node_modules/playwright/cli.js install-deps chromium webkit
       - name: Test with Chrome's engine
-        run: ctest --preset debug --parallel 3 --no-tests=error --tests-regex '^EndToEnd/'
+        run: ctest --preset ${{ matrix.preset }} --parallel 3
         env:
           QUIZ_BROWSER: chromium
       - name: Test with Safari's engine
-        # Also when the other one fails.
-        if: success() || failure()
-        run: ctest --preset debug --parallel 3 --no-tests=error --tests-regex '^EndToEnd/.*Web'
+        # Also when the other one fails. One browser is enough for the checks of
+        # sanitize-web, as they are about our code.
+        if: (success() || failure()) && matrix.preset != 'sanitize-web'
+        run: ctest --preset ${{ matrix.preset }} --parallel 3 --no-tests=error --label-regex end-to-end-web
         env:
           QUIZ_BROWSER: webkit

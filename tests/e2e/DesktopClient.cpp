@@ -75,7 +75,8 @@ void DesktopClient::TypeAtOnce(const QString& text)
 	Activate();
 	for (const QChar character : text)
 	{
-		QTest::keyClick(m_window, character.toLatin1());
+		// Any letter, also those that have no key of their own.
+		QTest::sendKeyEvent(QTest::Click, m_window, Qt::Key_unknown, QString(character), Qt::NoModifier);
 	}
 }
 

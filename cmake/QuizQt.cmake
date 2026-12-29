@@ -1,10 +1,11 @@
-# Finds Qt, for the client and its tests.
+# Finds Qt, for the client and its tests. It is always the one that the project
+# downloads, never another one on this computer.
 
-find_package(Qt6 6.8 COMPONENTS Core Gui Quick QuickTest Test WebSockets)
-if(NOT Qt6_FOUND)
-    message(FATAL_ERROR
-        "The client needs Qt 6.8 or later, with the Qt WebSockets module. Pass "
-        "-DCMAKE_PREFIX_PATH=<Qt folder>, for example ~/Qt/6.12.1/macos, or "
-        "-DQUIZ_BUILD_CLIENT=OFF to build only the server.")
+include(cmake/QuizDownloads.cmake)
+if(NOT EMSCRIPTEN) # the web toolchain already has it
+    quiz_fetch_qt()
+    list(PREPEND CMAKE_PREFIX_PATH "${QUIZ_QT_DIR}")
+    set(Qt6_DIR "${QUIZ_QT_DIR}/lib/cmake/Qt6" CACHE PATH "Qt's CMake files" FORCE)
 endif()
+find_package(Qt6 ${QUIZ_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Quick QuickTest Test WebSockets)
 qt_standard_project_setup(REQUIRES 6.8)

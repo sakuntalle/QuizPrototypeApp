@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QJsonDocument>
+#include <QProcessEnvironment>
 #include <QTest>
 
 #include <stdexcept>
@@ -11,11 +12,14 @@ bool WebClient::IsAvailable()
 	return *QUIZ_WEB_CLIENT != '\0';
 }
 
-WebClient::WebClient()
+WebClient::WebClient(const QString& pageServer)
 {
+	QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+	environment.insert("PLAYWRIGHT_BROWSERS_PATH", QUIZ_BROWSERS_DIR);
+	m_browser.setProcessEnvironment(environment);
 	m_browser.setProcessChannelMode(QProcess::ForwardedErrorChannel);
 	m_browser.start(QUIZ_NODE, {QUIZ_WEB_PLAYER, QUIZ_WEB_CLIENT, qEnvironmentVariable("QUIZ_BROWSER", "chromium")});
-	Ask("open", {}, std::chrono::seconds(60));
+	Ask("open", {{"pageServer", pageServer}}, std::chrono::seconds(60));
 }
 
 WebClient::~WebClient()

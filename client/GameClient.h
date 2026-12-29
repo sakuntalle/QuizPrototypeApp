@@ -8,8 +8,6 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
-#include <chrono>
-
 class QWebSocket;
 
 namespace quiz
@@ -49,18 +47,7 @@ namespace quiz
 		};
 		Q_ENUM(AnswerState)
 
-		struct Timeouts
-		{
-			// To connect and log in.
-			std::chrono::milliseconds connect = std::chrono::seconds(10);
-			// Between checks that the server is still there.
-			std::chrono::milliseconds ping = std::chrono::seconds(15);
-		};
-
 		explicit GameClient(QObject* parent = nullptr);
-
-		// For the next connection.
-		void setTimeouts(const Timeouts& timeouts) { m_timeouts = timeouts; }
 
 		State state() const { return m_state; }
 
@@ -97,6 +84,7 @@ namespace quiz
 		void handle(const protocol::GameStarted& message);
 		void handle(const protocol::AnswerChecked& message);
 		void handle(const protocol::OpponentLeft& message);
+		void handle(const protocol::KeepAlive& message);
 		void handle(const protocol::Error& message);
 
 		void handleLostConnection();
@@ -109,9 +97,8 @@ namespace quiz
 		void setProblem(const QString& problem);
 		void setAnswer(AnswerState state, int option);
 
-		Timeouts m_timeouts;
 		QTimer m_connectTimer;
-		QTimer m_pingTimer;
+		QTimer m_silenceTimer;
 		bool m_heardFromServer = false;
 
 		// Set while there is a connection. Owned by this object, as its parent.

@@ -1,16 +1,16 @@
 #include "storage/QuestionFile.h"
+#include "tests/Printing.h"
 
-#include <gmock/gmock.h>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <array>
 #include <fstream>
 #include <sstream>
 #include <string>
 
 using quiz::Question;
-using testing::AllOf;
-using testing::HasSubstr;
-using testing::IsEmpty;
-using testing::SizeIs;
+using Catch::Matchers::ContainsSubstring;
 
 namespace
 {
@@ -21,49 +21,49 @@ namespace
 	}
 }
 
-TEST(QuestionFile, ReadsEveryField)
+TEST_CASE("Every field of a question file is read", "[question-file]")
 {
 	const auto questions = Read("What is 2 + 2?,3,4,5,6,1\n");
-	ASSERT_TRUE(questions) << questions.error();
-	ASSERT_THAT(*questions, SizeIs(1));
-	EXPECT_EQ(questions->front().text, "What is 2 + 2?");
-	EXPECT_THAT(questions->front().options, testing::ElementsAre("3", "4", "5", "6"));
-	EXPECT_EQ(questions->front().correctOption, 1u);
+	REQUIRE(questions);
+	REQUIRE(questions->size() == 1);
+	CHECK(questions->front().text == "What is 2 + 2?");
+	CHECK(questions->front().options == std::array<std::string, 4>{"3", "4", "5", "6"});
+	CHECK(questions->front().correctOption == 1);
 }
 
 // A blank line used to crash the server.
-TEST(QuestionFile, AcceptsBlankLinesAndWindowsLineEndings)
+TEST_CASE("A question file may have blank lines and Windows line endings", "[question-file]")
 {
 	const auto questions = Read("\r\nFirst?,a,b,c,d,0\r\n\r\n  \r\nSecond?,a,b,c,d,3");
-	ASSERT_TRUE(questions) << questions.error();
-	ASSERT_THAT(*questions, SizeIs(2));
-	EXPECT_EQ(questions->back().correctOption, 3u);
+	REQUIRE(questions);
+	REQUIRE(questions->size() == 2);
+	CHECK(questions->back().correctOption == 3);
 }
 
-TEST(QuestionFile, AnEmptyFileHasNoQuestions)
+TEST_CASE("An empty question file has no questions", "[question-file]")
 {
 	const auto questions = Read("");
-	ASSERT_TRUE(questions);
-	EXPECT_THAT(*questions, IsEmpty());
+	REQUIRE(questions);
+	CHECK(questions->empty());
 }
 
-TEST(QuestionFile, ErrorsNameTheLine)
+TEST_CASE("Errors in a question file name the line", "[question-file]")
 {
 	const std::string good = "First?,a,b,c,d,0\n";
-	EXPECT_THAT(Read(good + "Second?,a,b,c,1").error(), AllOf(HasSubstr("line 2"), HasSubstr("found 5")));
-	EXPECT_THAT(Read(good + "Second?,a,b,c,d,e,1").error(), AllOf(HasSubstr("line 2"), HasSubstr("found 7")));
-	EXPECT_THAT(Read(good + "\nThird?,a,b,c,d,4").error(), AllOf(HasSubstr("line 3"), HasSubstr("0 to 3")));
-	EXPECT_THAT(Read("First?,a,b,c,d,one").error(), HasSubstr("\"one\""));
-	EXPECT_THAT(Read("First?,a,b,c,d,-1").error(), HasSubstr("\"-1\""));
-	EXPECT_THAT(Read("First?,a,,c,d,1").error(), HasSubstr("empty"));
-	EXPECT_THAT(Read("First\xff?,a,b,c,d,1").error(), HasSubstr("UTF-8"));
+	CHECK_THAT(Read(good + "Second?,a,b,c,1").error(), ContainsSubstring("line 2") && ContainsSubstring("found 5"));
+	CHECK_THAT(Read(good + "Second?,a,b,c,d,e,1").error(), ContainsSubstring("line 2") && ContainsSubstring("found 7"));
+	CHECK_THAT(Read(good + "\nThird?,a,b,c,d,4").error(), ContainsSubstring("line 3") && ContainsSubstring("0 to 3"));
+	CHECK_THAT(Read("First?,a,b,c,d,one").error(), ContainsSubstring("\"one\""));
+	CHECK_THAT(Read("First?,a,b,c,d,-1").error(), ContainsSubstring("\"-1\""));
+	CHECK_THAT(Read("First?,a,,c,d,1").error(), ContainsSubstring("empty"));
+	CHECK_THAT(Read("First\xff?,a,b,c,d,1").error(), ContainsSubstring("UTF-8"));
 }
 
-TEST(QuestionFile, TheQuestionsInThisRepositoryAreValid)
+TEST_CASE("The questions in this repository are valid", "[question-file]")
 {
 	std::ifstream file(QUIZ_QUESTIONS_FILE);
-	ASSERT_TRUE(file);
+	REQUIRE(file);
 	const auto questions = quiz::ReadQuestions(file);
-	ASSERT_TRUE(questions) << questions.error();
-	EXPECT_THAT(*questions, SizeIs(5));
+	REQUIRE(questions);
+	CHECK(questions->size() == 5);
 }

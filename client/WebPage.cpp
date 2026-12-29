@@ -37,10 +37,12 @@ namespace quiz
 		}
 	}
 
-	QString PageHost()
+	QString PageAddress()
 	{
-		const auto host = emscripten::val::global("window")["location"]["hostname"].as<std::string>();
-		return host.empty() ? "localhost" : QString::fromStdString(host);
+		const emscripten::val location = emscripten::val::global("window")["location"];
+		const QString address = QString::fromStdString(location["host"].as<std::string>());
+		// Browsers leave out the usual port of web pages, but the game has another usual port.
+		return location["port"].as<std::string>().empty() ? address + ":80" : address;
 	}
 
 	void KeepAccessiblePositions(QQuickWindow& window)

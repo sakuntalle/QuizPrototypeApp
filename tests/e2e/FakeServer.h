@@ -56,6 +56,7 @@ public:
 		return message ? std::optional(*message) : std::nullopt;
 	}
 
+	[[nodiscard]] bool HasNoClient() const { return m_waiting.isEmpty(); }
 	[[nodiscard]] bool HasReceivedNothingMore() const { return m_received.isEmpty(); }
 
 	static void Send(QWebSocket& socket, const quiz::protocol::ServerMessage& message)

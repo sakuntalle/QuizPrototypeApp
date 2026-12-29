@@ -1,12 +1,13 @@
+#include "FakeServer.h"
 #include "Player.h"
 
-#include "tests/client/FakeServer.h"
+#include "tests/Printing.h"
 
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
 
-#include <gtest/gtest.h>
+#include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
 #include <memory>
@@ -15,23 +16,21 @@
 using namespace quiz::protocol;
 using namespace std::chrono_literals;
 
-// What players see when a server does unusual things. The same is tested more
-// closely in tests/client, but that can't run in a browser, whose WebSockets
-// work differently.
+// What players see when a server does unusual things, or they do.
 namespace
 {
 	const GameStarted kGame{{"Bogdan", "Corina"}, "What is 2 + 2?", {"three", "four", "five", "six"}};
 
-	class Client : public testing::TestWithParam<ClientKind>
+	class Client
 	{
 	protected:
 		QWebSocket& LogIn()
 		{
 			ana->ConnectTo(server.Address(), "Ana");
 			QWebSocket& socket = server.Accept();
-			EXPECT_EQ(server.Receive(), ClientMessage{Login{"Ana"}});
+			CHECK(server.Receive() == ClientMessage{Login{"Ana"}});
 			FakeServer::Send(socket, LoggedIn{});
-			EXPECT_TRUE(ana->Shows("Waiting for another player"));
+			CHECK(ana->Shows("Waiting for another player"));
 			return socket;
 		}
 
@@ -39,12 +38,12 @@ namespace
 		{
 			QWebSocket& socket = LogIn();
 			FakeServer::Send(socket, kGame);
-			EXPECT_TRUE(ana->Shows("What is 2 + 2?"));
+			CHECK(ana->Shows("What is 2 + 2?"));
 			return socket;
 		}
 
 		FakeServer server;
-		std::unique_ptr<Player> ana = OpenClient(GetParam());
+		std::unique_ptr<Player> ana = OpenClient(ClientsToTest().first);
 	};
 
 	bool Closes(const QWebSocket& socket)
@@ -58,79 +57,111 @@ namespace
 	}
 }
 
-INSTANTIATE_TEST_SUITE_P(EndToEnd, Client, testing::ValuesIn(ClientKinds()), [](const auto& test) { return NameOf(test.param); });
-
-TEST_P(Client, SendsOneAnswerAtATime)
+TEST_CASE_METHOD(Client, "One answer is sent at a time")
 {
 	QWebSocket& socket = StartGame();
-	EXPECT_TRUE(ana->Shows("Playing against Bogdan, Corina"));
+	CHECK(ana->Shows("Playing against Bogdan, Corina"));
 	ana->Click("five");
-	EXPECT_EQ(server.Receive(), ClientMessage{Answer{2}});
-	EXPECT_FALSE(ana->CanClick("four")) << "the server hasn't checked the first answer yet";
+	CHECK(server.Receive() == ClientMessage{Answer{2}});
+	CHECK_FALSE(ana->CanClick("four")); // the server hasn't checked the first answer yet
 	FakeServer::Send(socket, AnswerChecked{false});
-	EXPECT_TRUE(ana->Shows("That's wrong."));
+	CHECK(ana->Shows("That's wrong."));
 
 	ana->Click("four");
-	EXPECT_EQ(server.Receive(), ClientMessage{Answer{1}});
+	CHECK(server.Receive() == ClientMessage{Answer{1}});
 	FakeServer::Send(socket, AnswerChecked{true});
-	EXPECT_TRUE(ana->Shows("That's right!"));
-	EXPECT_FALSE(ana->CanClick("six"));
-	EXPECT_TRUE(server.HasReceivedNothingMore());
+	CHECK(ana->Shows("That's right!"));
+	CHECK_FALSE(ana->CanClick("six"));
+	CHECK(server.HasReceivedNothingMore());
 }
 
-TEST_P(Client, ShowsWhoLeftAndWhoIsStillThere)
+TEST_CASE_METHOD(Client, "The client shows who left and who is still there")
 {
 	QWebSocket& socket = StartGame();
 	FakeServer::Send(socket, OpponentLeft{"Bogdan"});
-	EXPECT_TRUE(ana->Shows("Bogdan left the game"));
-	EXPECT_TRUE(ana->Shows("Playing against Corina"));
-	EXPECT_TRUE(ana->CanClick("four"));
+	CHECK(ana->Shows("Bogdan left the game"));
+	CHECK(ana->Shows("Playing against Corina"));
+	CHECK(ana->CanClick("four"));
 }
 
-TEST_P(Client, LeavingClosesTheConnection)
+TEST_CASE_METHOD(Client, "Leaving closes the connection")
 {
 	const QWebSocket& socket = StartGame();
 	ana->Click("Leave game");
-	EXPECT_TRUE(ana->Shows("Your name"));
-	EXPECT_TRUE(Closes(socket));
+	CHECK(ana->Shows("Your name"));
+	CHECK(Closes(socket));
 }
 
-TEST_P(Client, IgnoresMessagesAtTheWrongTime)
+TEST_CASE_METHOD(Client, "Nothing is left of the last game")
+{
+	QWebSocket& first = StartGame();
+	FakeServer::Send(first, OpponentLeft{"Bogdan"});
+	CHECK(ana->Shows("Bogdan left the game"));
+	ana->Click("five");
+	CHECK(server.Receive() == ClientMessage{Answer{2}});
+	FakeServer::Send(first, AnswerChecked{false});
+	CHECK(ana->Shows("That's wrong."));
+	ana->Click("Leave game");
+	CHECK(ana->Shows("Your name"));
+
+	StartGame();
+	CHECK(ana->Shows("Playing against Bogdan, Corina"));
+	CHECK_FALSE(ana->Shows("left the game", 0ms));
+	CHECK_FALSE(ana->Shows("That's wrong.", 0ms));
+	CHECK(ana->CanClick("five"));
+}
+
+TEST_CASE_METHOD(Client, "Messages at the wrong time are ignored")
 {
 	QWebSocket& socket = LogIn();
 	FakeServer::Send(socket, AnswerChecked{true});
 	FakeServer::Send(socket, OpponentLeft{"Nobody"});
 	FakeServer::Send(socket, LoggedIn{});
 	FakeServer::Send(socket, kGame);
-	EXPECT_TRUE(ana->Shows("What is 2 + 2?"));
-	EXPECT_FALSE(ana->Shows("That's right!", 0ms));
-	EXPECT_FALSE(ana->Shows("left the game", 0ms));
+	CHECK(ana->Shows("What is 2 + 2?"));
+	CHECK_FALSE(ana->Shows("That's right!", 0ms));
+	CHECK_FALSE(ana->Shows("left the game", 0ms));
 }
 
-TEST_P(Client, ChecksTheNameBeforeConnecting)
+TEST_CASE_METHOD(Client, "The name is checked before connecting")
 {
-	ana->ConnectTo(server.Address(), "  ");
-	EXPECT_TRUE(ana->Shows("Please enter your name."));
-	ana->ConnectTo(server.Address(), "  Ana  ");
-	server.Accept();
-	EXPECT_EQ(server.Receive(), ClientMessage{Login{"Ana"}});
-}
-
-TEST_P(Client, ChecksTheAddressBeforeConnecting)
-{
-	for (const char* address : {"local host", "localhost:99999", "http://localhost", "me@localhost"})
+	for (const char* name : {"", "  "})
 	{
+		CAPTURE(name);
+		ana->ConnectTo(server.Address(), name);
+		CHECK(ana->Shows("Please enter your name."));
+		ana->ConnectTo("", "Ana"); // replaces the message
+		CHECK(ana->Shows("The server address doesn't look right."));
+	}
+	// As many letters as fit, but each takes three bytes.
+	ana->ConnectTo(server.Address(), QString(32, QChar(0x65E5)));
+	CHECK(ana->Shows("This name is too long."));
+	CHECK(server.HasNoClient());
+}
+
+TEST_CASE_METHOD(Client, "Names may have any letters, and lose the spaces around them")
+{
+	ana->ConnectTo(server.Address(), QString::fromUtf8("  Ștefan 日本  "));
+	server.Accept();
+	CHECK(server.Receive() == ClientMessage{Login{"Ștefan 日本"}});
+}
+
+TEST_CASE_METHOD(Client, "The address is checked before connecting")
+{
+	for (const char* address : {"", " ", ":2016", "local host", "localhost:port", "localhost:99999", "http://localhost", "localhost/quiz", "me@localhost"})
+	{
+		CAPTURE(address);
 		ana->ConnectTo(address, "Ana");
-		EXPECT_TRUE(ana->Shows("The server address doesn't look right.")) << address;
+		CHECK(ana->Shows("The server address doesn't look right."));
 		ana->ConnectTo(address, " "); // replaces the message
-		EXPECT_TRUE(ana->Shows("Please enter your name."));
+		CHECK(ana->Shows("Please enter your name."));
 	}
 }
 
-TEST_P(Client, ReportsServersItCannotUse)
+TEST_CASE_METHOD(Client, "Servers that can't be used are reported")
 {
 	QTcpServer other;
-	ASSERT_TRUE(other.listen(QHostAddress::LocalHost));
+	REQUIRE(other.listen(QHostAddress::LocalHost));
 	const QString address = AddressOf(other);
 	// Such as a web server.
 	QObject::connect(&other, &QTcpServer::newConnection, &other, [&other]
@@ -138,70 +169,95 @@ TEST_P(Client, ReportsServersItCannotUse)
 		other.nextPendingConnection()->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi");
 	});
 	ana->ConnectTo(address, "Ana");
-	EXPECT_TRUE(ana->Shows("Can't connect to a quiz server at " + address));
+	CHECK(ana->Shows("Can't connect to a quiz server at " + address));
 
 	ana->ConnectTo("no-such-host.invalid", "Ana");
-	EXPECT_TRUE(ana->Shows("Can't connect to a quiz server at no-such-host.invalid", 20s));
+	CHECK(ana->Shows("Can't connect to a quiz server at no-such-host.invalid", 20s));
 
 	other.close(); // so nobody listens
 	ana->ConnectTo(address, "Ana");
-	EXPECT_TRUE(ana->Shows("Can't connect to a quiz server at " + address));
+	CHECK(ana->Shows("Can't connect to a quiz server at " + address));
 }
 
-TEST_P(Client, GivesUpOnAServerThatNeverResponds)
+TEST_CASE_METHOD(Client, "The client gives up on a server that never responds")
 {
 	QTcpServer silent;
-	ASSERT_TRUE(silent.listen(QHostAddress::LocalHost));
+	REQUIRE(silent.listen(QHostAddress::LocalHost));
 	ana->ConnectTo(AddressOf(silent), "Ana");
-	EXPECT_TRUE(ana->Shows("didn't respond", 15s));
+	CHECK(ana->Shows("didn't respond", 15s));
 }
 
-TEST_P(Client, LeavesAServerThatSendsGarbage)
+TEST_CASE_METHOD(Client, "The client gives up on a server that never answers the login")
 {
-	for (const std::string& garbage : {std::string("garbage"), std::string(), std::string(R"({"type":"new_thing"})")})
+	ana->ConnectTo(server.Address(), "Ana");
+	const QWebSocket& socket = server.Accept();
+	CHECK(server.Receive() == ClientMessage{Login{"Ana"}});
+	CHECK(ana->Shows("didn't respond", 15s));
+	CHECK(Closes(socket));
+}
+
+TEST_CASE_METHOD(Client, "The client leaves a server that sends garbage")
+{
+	for (const std::string& garbage : {std::string("garbage"), std::string(), std::string(R"({"type":"new_thing"})"), Serialize(ClientMessage{Answer{1}})})
 	{
+		CAPTURE(garbage);
 		QWebSocket& socket = LogIn();
 		socket.sendTextMessage(QString::fromStdString(garbage));
-		EXPECT_TRUE(ana->Shows("isn't a quiz server")) << garbage;
-		EXPECT_TRUE(Closes(socket));
+		CHECK(ana->Shows("isn't a quiz server"));
+		CHECK(Closes(socket));
 	}
 	QWebSocket& socket = LogIn();
 	socket.sendBinaryMessage("binary");
-	EXPECT_TRUE(ana->Shows("isn't a quiz server"));
-	EXPECT_TRUE(Closes(socket));
+	CHECK(ana->Shows("isn't a quiz server"));
+	CHECK(Closes(socket));
 }
 
-TEST_P(Client, LeavesAServerThatSendsTooMuch)
+TEST_CASE_METHOD(Client, "The client leaves a server that sends too much")
 {
 	QWebSocket& socket = LogIn();
 	socket.sendTextMessage(QString(static_cast<qsizetype>(kMaxServerMessageBytes) + 1, ' '));
-	EXPECT_TRUE(ana->Shows("The connection to the server was lost."));
-	EXPECT_TRUE(Closes(socket));
+	CHECK(ana->Shows("The connection to the server was lost."));
+	CHECK(Closes(socket));
 }
 
-TEST_P(Client, ExplainsWhyTheServerRefuses)
+TEST_CASE_METHOD(Client, "The client explains why the server refuses")
 {
 	const auto refuseWith = [this](ErrorCode code)
 	{
 		ana->ConnectTo(server.Address(), "Ana");
 		QWebSocket& socket = server.Accept();
-		EXPECT_TRUE(server.Receive());
+		CHECK(server.Receive());
 		FakeServer::Send(socket, Error{code});
 	};
 	refuseWith(ErrorCode::BadName);
-	EXPECT_TRUE(ana->Shows("The server didn't accept this name."));
+	CHECK(ana->Shows("The server didn't accept this name."));
 	refuseWith(ErrorCode::UnsupportedVersion);
-	EXPECT_TRUE(ana->Shows("The server has a different version."));
+	CHECK(ana->Shows("The server has a different version."));
 	refuseWith(ErrorCode::BadMessage);
-	EXPECT_TRUE(ana->Shows("Something went wrong."));
+	CHECK(ana->Shows("Something went wrong."));
 }
 
-TEST_P(Client, ReportsALostConnection)
+TEST_CASE_METHOD(Client, "A lost connection is reported")
 {
 	StartGame().abort();
-	EXPECT_TRUE(ana->Shows("The connection to the server was lost."));
+	CHECK(ana->Shows("The connection to the server was lost."));
 	StartGame().close(QWebSocketProtocol::CloseCodeGoingAway);
-	EXPECT_TRUE(ana->Shows("The server was shut down."));
+	CHECK(ana->Shows("The server was shut down."));
 	StartGame().close();
-	EXPECT_TRUE(ana->Shows("The connection to the server was lost."));
+	CHECK(ana->Shows("The connection to the server was lost."));
+}
+
+// Such as when the Wi-Fi goes away: nothing closes the connection.
+TEST_CASE_METHOD(Client, "The client notices a server that stops responding")
+{
+	QWebSocket& socket = StartGame();
+	for (int i = 0; i < 8; ++i)
+	{
+		FakeServer::Send(socket, KeepAlive{500ms});
+		QTest::qWait(500);
+	}
+	// Longer than the client waits for a sign of life, and it got one in time.
+	CHECK(ana->Shows("What is 2 + 2?", 0ms));
+	CHECK(ana->Shows("The connection to the server was lost."));
+	CHECK(Closes(socket));
 }

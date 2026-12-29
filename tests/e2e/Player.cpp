@@ -3,25 +3,37 @@
 #include "DesktopClient.h"
 #include "WebClient.h"
 
-std::vector<ClientKind> ClientKinds()
+#include <QStringList>
+
+#include <stdexcept>
+
+namespace
 {
-	if (WebClient::IsAvailable())
+	ClientKind KindOf(const QString& name)
 	{
-		return {ClientKind::Desktop, ClientKind::Web};
+		if (name == "desktop")
+		{
+			return ClientKind::Desktop;
+		}
+		if (name == "web" && WebClient::IsAvailable())
+		{
+			return ClientKind::Web;
+		}
+		throw std::runtime_error("QUIZ_CLIENTS: there is no client \"" + name.toStdString() + "\" in this build");
 	}
-	return {ClientKind::Desktop};
 }
 
-std::string NameOf(ClientKind kind)
+std::pair<ClientKind, ClientKind> ClientsToTest()
 {
-	return kind == ClientKind::Desktop ? "Desktop" : "Web";
+	const QStringList names = qEnvironmentVariable("QUIZ_CLIENTS", "desktop").split('-');
+	return {KindOf(names.first()), KindOf(names.last())};
 }
 
-std::unique_ptr<Player> OpenClient(ClientKind kind)
+std::unique_ptr<Player> OpenClient(ClientKind kind, const QString& pageServer)
 {
 	if (kind == ClientKind::Desktop)
 	{
 		return std::make_unique<DesktopClient>();
 	}
-	return std::make_unique<WebClient>();
+	return std::make_unique<WebClient>(pageServer);
 }

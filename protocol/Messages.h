@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <expected>
 #include <string>
@@ -17,6 +18,7 @@
 //   Answer           ----------->
 //                    <-----------   AnswerChecked
 //                    <-----------   OpponentLeft, if one disconnects
+//                    <-----------   KeepAlive, at the login and regularly after it
 //
 // The server sends Error when it can't accept a message.
 namespace quiz::protocol
@@ -75,6 +77,18 @@ namespace quiz::protocol
 		bool operator==(const OpponentLeft&) const = default;
 	};
 
+	// Says that the connection still works, for a client that hears nothing else.
+	// WebSocket has pings for this, but browsers don't tell pages about them.
+	struct KeepAlive
+	{
+		// The next one is sent after this time. Above zero, up to kMaxKeepAlive.
+		std::chrono::milliseconds next = std::chrono::seconds(10);
+
+		bool operator==(const KeepAlive&) const = default;
+	};
+
+	inline constexpr std::chrono::milliseconds kMaxKeepAlive = std::chrono::hours(1);
+
 	enum class ErrorCode
 	{
 		BadMessage,
@@ -91,7 +105,7 @@ namespace quiz::protocol
 	};
 
 	using ClientMessage = std::variant<Login, Answer>;
-	using ServerMessage = std::variant<LoggedIn, GameStarted, AnswerChecked, OpponentLeft, Error>;
+	using ServerMessage = std::variant<LoggedIn, GameStarted, AnswerChecked, OpponentLeft, KeepAlive, Error>;
 
 	[[nodiscard]] std::string Serialize(const ClientMessage& message);
 	[[nodiscard]] std::string Serialize(const ServerMessage& message);

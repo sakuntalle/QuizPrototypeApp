@@ -3,6 +3,7 @@
 #include <QUrl>
 #include <QWebSocket>
 
+#include <chrono>
 #include <optional>
 #include <string>
 #include <variant>
@@ -12,6 +13,9 @@ namespace quiz
 	namespace
 	{
 		constexpr int kDefaultPort = 2016;
+
+		// To connect and log in.
+		constexpr std::chrono::seconds kConnectTimeout(10);
 
 		std::optional<QUrl> ToUrl(const QString& address)
 		{
@@ -46,7 +50,7 @@ namespace quiz
 		{
 			disconnectWith(tr("The server at %1 didn't respond.").arg(m_address));
 		});
-		connect(&m_pingTimer, &QTimer::timeout, this, &GameClient::checkConnection);
+		connect(&m_silenceTimer, &QTimer::timeout, this, &GameClient::checkConnection);
 	}
 
 	void GameClient::connectToServer(const QString& address, const QString& name)
@@ -76,14 +80,13 @@ namespace quiz
 
 		setProblem({});
 		setState(State::Connecting);
-		m_connectTimer.start(m_timeouts.connect);
+		m_connectTimer.start(kConnectTimeout);
 
 		m_socket = new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
 		m_socket->setMaxAllowedIncomingMessageSize(protocol::kMaxServerMessageBytes);
 		connect(m_socket, &QWebSocket::connected, this, [this, login = protocol::Login{trimmedName.toStdString()}] { send(login); });
 		connect(m_socket, &QWebSocket::textMessageReceived, this, &GameClient::handleText);
 		connect(m_socket, &QWebSocket::binaryMessageReceived, this, [this] { handleText({}); });
-		connect(m_socket, &QWebSocket::pong, this, [this] { m_heardFromServer = true; });
 		connect(m_socket, &QWebSocket::errorOccurred, this, &GameClient::handleLostConnection);
 		connect(m_socket, &QWebSocket::disconnected, this, &GameClient::handleLostConnection);
 		m_socket->open(*url);
@@ -133,10 +136,6 @@ namespace quiz
 		}
 		m_connectTimer.stop();
 		setState(State::Waiting);
-#ifndef Q_OS_WASM
-		// Browsers don't let pages send pings.
-		m_pingTimer.start(m_timeouts.ping);
-#endif
 	}
 
 	void GameClient::handle(const protocol::GameStarted& message)
@@ -169,6 +168,16 @@ namespace quiz
 		{
 			m_leftOpponents.append(name);
 			emit gameChanged();
+		}
+	}
+
+	void GameClient::handle(const protocol::KeepAlive& message)
+	{
+		// Long enough for one to be late.
+		const std::chrono::milliseconds patience = 2 * message.next;
+		if (!m_silenceTimer.isActive() || m_silenceTimer.intervalAsDuration() != patience)
+		{
+			m_silenceTimer.start(patience);
 		}
 	}
 
@@ -213,7 +222,6 @@ namespace quiz
 			return;
 		}
 		m_heardFromServer = false;
-		m_socket->ping();
 	}
 
 	void GameClient::send(const protocol::ClientMessage& message)
@@ -224,7 +232,7 @@ namespace quiz
 	void GameClient::disconnectWith(const QString& problem)
 	{
 		m_connectTimer.stop();
-		m_pingTimer.stop();
+		m_silenceTimer.stop();
 		if (m_socket)
 		{
 			// Nothing that this connection still does matters any more.

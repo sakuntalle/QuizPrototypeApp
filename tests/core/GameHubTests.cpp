@@ -1,6 +1,8 @@
 #include "core/GameHub.h"
+#include "tests/Printing.h"
 
-#include <gmock/gmock.h>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <random>
 #include <set>
@@ -16,12 +18,21 @@ using protocol::ErrorCode;
 using protocol::GameStarted;
 using protocol::LoggedIn;
 using protocol::OpponentLeft;
-using testing::ElementsAre;
-using testing::HasSubstr;
-using testing::IsEmpty;
+using Catch::Matchers::ContainsSubstring;
+
+template <>
+struct Catch::StringMaker<Outgoing>
+{
+	static std::string convert(const Outgoing& outgoing)
+	{
+		return "to " + Catch::Detail::stringify(outgoing.to) + ": " + Catch::Detail::stringify(outgoing.message);
+	}
+};
 
 namespace
 {
+	using Messages = std::vector<Outgoing>;
+
 	const Question kQuestion{"What is 2 + 2?", {"3", "4", "5", "6"}, 1};
 
 	GameHub MakeHub(std::size_t playersPerLobby = 2, std::vector<Question> questions = {kQuestion})
@@ -35,110 +46,110 @@ namespace
 	}
 }
 
-TEST(GameHub, TheFirstPlayerWaits)
+TEST_CASE("The first player waits", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const auto [ana, messages] = hub.Join("Ana");
-	EXPECT_THAT(messages, ElementsAre(Outgoing{ana, LoggedIn{}}));
-	EXPECT_EQ(hub.LobbyCount(), 0u);
+	CHECK(messages == Messages{Outgoing{ana, LoggedIn{}}});
+	CHECK(hub.LobbyCount() == 0);
 }
 
-TEST(GameHub, TheSecondPlayerStartsAGame)
+TEST_CASE("The second player starts a game", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
 	const auto [bogdan, messages] = hub.Join("Bogdan");
-	EXPECT_THAT(messages, ElementsAre(
+	CHECK(messages == Messages{
 		Outgoing{bogdan, LoggedIn{}},
 		Outgoing{ana, Game({"Bogdan"})},
-		Outgoing{bogdan, Game({"Ana"})}));
-	EXPECT_EQ(hub.LobbyCount(), 1u);
+		Outgoing{bogdan, Game({"Ana"})}});
+	CHECK(hub.LobbyCount() == 1);
 }
 
-TEST(GameHub, OnlyTheAnsweringPlayerIsToldIfTheyAreRight)
+TEST_CASE("Only the answering player is told if they are right", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	EXPECT_THAT(hub.Answer(ana, 1), ElementsAre(Outgoing{ana, AnswerChecked{true}}));
-	EXPECT_THAT(hub.Answer(bogdan, 0), ElementsAre(Outgoing{bogdan, AnswerChecked{false}}));
-	EXPECT_THAT(hub.Answer(bogdan, 99), ElementsAre(Outgoing{bogdan, AnswerChecked{false}}));
+	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{ana, AnswerChecked{true}}});
+	CHECK(hub.Answer(bogdan, 0) == Messages{Outgoing{bogdan, AnswerChecked{false}}});
+	CHECK(hub.Answer(bogdan, 99) == Messages{Outgoing{bogdan, AnswerChecked{false}}});
 }
 
-TEST(GameHub, AnswersOutsideAGameAreRejected)
+TEST_CASE("Answers outside a game are rejected", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
-	EXPECT_THAT(hub.Answer(ana, 1), ElementsAre(Outgoing{ana, Error{ErrorCode::NotInGame}}));
+	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{ana, Error{ErrorCode::NotInGame}}});
 
 	constexpr PlayerId stranger{999};
-	EXPECT_THAT(hub.Answer(stranger, 1), ElementsAre(Outgoing{stranger, Error{ErrorCode::NotInGame}}));
+	CHECK(hub.Answer(stranger, 1) == Messages{Outgoing{stranger, Error{ErrorCode::NotInGame}}});
 }
 
-TEST(GameHub, SupportsLargerLobbies)
+TEST_CASE("A lobby can have more than two players", "[game-hub]")
 {
 	GameHub hub = MakeHub(3);
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	EXPECT_EQ(hub.LobbyCount(), 0u);
+	CHECK(hub.LobbyCount() == 0);
 	const auto [corina, messages] = hub.Join("Corina");
-	EXPECT_THAT(messages, ElementsAre(
+	CHECK(messages == Messages{
 		Outgoing{corina, LoggedIn{}},
 		Outgoing{ana, Game({"Bogdan", "Corina"})},
 		Outgoing{bogdan, Game({"Ana", "Corina"})},
-		Outgoing{corina, Game({"Ana", "Bogdan"})}));
+		Outgoing{corina, Game({"Ana", "Bogdan"})}});
 }
 
 // The old server left the other player waiting without a word.
-TEST(GameHub, TheOthersAreToldWhenAPlayerLeaves)
+TEST_CASE("The others are told when a player leaves", "[game-hub]")
 {
 	GameHub hub = MakeHub(3);
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
 	const PlayerId corina = hub.Join("Corina").player;
-	EXPECT_THAT(hub.Leave(bogdan), ElementsAre(
+	CHECK(hub.Leave(bogdan) == Messages{
 		Outgoing{ana, OpponentLeft{"Bogdan"}},
-		Outgoing{corina, OpponentLeft{"Bogdan"}}));
-	EXPECT_THAT(hub.Answer(ana, 1), ElementsAre(Outgoing{ana, AnswerChecked{true}}));
+		Outgoing{corina, OpponentLeft{"Bogdan"}}});
+	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{ana, AnswerChecked{true}}});
 }
 
 // The old server could pair a new player with one who was already gone.
-TEST(GameHub, PlayersWhoLeftAreNotMatched)
+TEST_CASE("Players who left are not matched", "[game-hub]")
 {
 	GameHub hub = MakeHub();
-	EXPECT_THAT(hub.Leave(hub.Join("Ana").player), IsEmpty());
+	CHECK(hub.Leave(hub.Join("Ana").player) == Messages{});
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	EXPECT_EQ(hub.LobbyCount(), 0u);
+	CHECK(hub.LobbyCount() == 0);
 	const auto [corina, messages] = hub.Join("Corina");
-	EXPECT_THAT(messages, ElementsAre(
+	CHECK(messages == Messages{
 		Outgoing{corina, LoggedIn{}},
 		Outgoing{bogdan, Game({"Corina"})},
-		Outgoing{corina, Game({"Bogdan"})}));
+		Outgoing{corina, Game({"Bogdan"})}});
 }
 
-TEST(GameHub, LeavingTwiceDoesNothing)
+TEST_CASE("Leaving twice does nothing", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	EXPECT_THAT(hub.Leave(ana), ElementsAre(Outgoing{bogdan, OpponentLeft{"Ana"}}));
-	EXPECT_THAT(hub.Leave(ana), IsEmpty());
-	EXPECT_EQ(hub.PlayerCount(), 1u);
+	CHECK(hub.Leave(ana) == Messages{Outgoing{bogdan, OpponentLeft{"Ana"}}});
+	CHECK(hub.Leave(ana) == Messages{});
+	CHECK(hub.PlayerCount() == 1);
 }
 
-TEST(GameHub, PlayersMayShareAName)
+TEST_CASE("Players may share a name", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const PlayerId first = hub.Join("Ana").player;
 	const auto [second, messages] = hub.Join("Ana");
-	EXPECT_NE(first, second);
-	EXPECT_THAT(messages, ElementsAre(
+	CHECK(first != second);
+	CHECK(messages == Messages{
 		Outgoing{second, LoggedIn{}},
 		Outgoing{first, Game({"Ana"})},
-		Outgoing{second, Game({"Ana"})}));
+		Outgoing{second, Game({"Ana"})}});
 }
 
-TEST(GameHub, EveryQuestionGetsPicked)
+TEST_CASE("Every question gets picked", "[game-hub]")
 {
 	GameHub hub = MakeHub(2, {
 		{"First?", {"a", "b", "c", "d"}, 0},
@@ -156,10 +167,10 @@ TEST(GameHub, EveryQuestionGetsPicked)
 			}
 		}
 	}
-	EXPECT_THAT(seen, ElementsAre("First?", "Second?", "Third?"));
+	CHECK(seen == std::set<std::string>{"First?", "Second?", "Third?"});
 }
 
-TEST(GameHub, TheLargestGameFitsInAMessage)
+TEST_CASE("The largest game fits in a message", "[game-hub]")
 {
 	// Control characters take six bytes each in JSON, the worst case.
 	const std::string option(Question::kMaxOptionBytes, '\x01');
@@ -171,11 +182,11 @@ TEST(GameHub, TheLargestGameFitsInAMessage)
 	{
 		messages = hub.Join(std::string(protocol::kMaxNameBytes, '\x01')).messages;
 	}
-	ASSERT_EQ(messages.size(), Lobby::kMaxPlayers + 1);
-	EXPECT_EQ(protocol::ParseServerMessage(protocol::Serialize(messages.back().message)), messages.back().message);
+	REQUIRE(messages.size() == Lobby::kMaxPlayers + 1);
+	CHECK(protocol::ParseServerMessage(protocol::Serialize(messages.back().message)) == messages.back().message);
 }
 
-TEST(GameHub, NothingIsLeftBehindWhenEveryoneHasGone)
+TEST_CASE("Nothing is left behind when everyone has gone", "[game-hub]")
 {
 	GameHub hub = MakeHub(3);
 	std::mt19937 random(2016);
@@ -192,20 +203,20 @@ TEST(GameHub, NothingIsLeftBehindWhenEveryoneHasGone)
 			std::ignore = hub.Leave(players.back());
 			players.pop_back();
 		}
-		ASSERT_EQ(hub.PlayerCount(), players.size());
+		REQUIRE(hub.PlayerCount() == players.size());
 	}
 	for (const PlayerId player : players)
 	{
 		std::ignore = hub.Leave(player);
 	}
-	EXPECT_EQ(hub.PlayerCount(), 0u);
-	EXPECT_EQ(hub.LobbyCount(), 0u);
+	CHECK(hub.PlayerCount() == 0);
+	CHECK(hub.LobbyCount() == 0);
 }
 
-TEST(GameHub, UnusableQuestionsAndSettingsAreRefused)
+TEST_CASE("Unusable questions and settings are refused", "[game-hub]")
 {
-	EXPECT_THAT(GameHub::Create({}, {}).error(), HasSubstr("no questions"));
-	EXPECT_THAT(GameHub::Create({kQuestion, Question{"Broken?", {}, 0}}, {}).error(), HasSubstr("question 2"));
-	EXPECT_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 1}).error(), HasSubstr("not 1"));
-	EXPECT_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 11}).error(), HasSubstr("not 11"));
+	CHECK_THAT(GameHub::Create({}, {}).error(), ContainsSubstring("no questions"));
+	CHECK_THAT(GameHub::Create({kQuestion, Question{"Broken?", {}, 0}}, {}).error(), ContainsSubstring("question 2"));
+	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 1}).error(), ContainsSubstring("not 1"));
+	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 11}).error(), ContainsSubstring("not 11"));
 }

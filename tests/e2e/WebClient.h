@@ -18,7 +18,7 @@ public:
 	// Whether this build was given a web client to test.
 	[[nodiscard]] static bool IsAvailable();
 
-	WebClient();
+	explicit WebClient(const QString& pageServer);
 	~WebClient() override;
 
 	void Type(const QString& label, const QString& text) override;

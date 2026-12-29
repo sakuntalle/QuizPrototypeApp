@@ -1,11 +1,12 @@
 #include "core/Matchmaker.h"
 
-#include <gmock/gmock.h>
+#include <catch2/catch_test_macros.hpp>
+
+#include <optional>
+#include <vector>
 
 using quiz::Matchmaker;
 using quiz::PlayerId;
-using testing::ElementsAre;
-using testing::Optional;
 
 namespace
 {
@@ -14,46 +15,46 @@ namespace
 	constexpr PlayerId kCorina{3};
 }
 
-TEST(Matchmaker, GroupsPlayersInTheOrderTheyArrived)
+TEST_CASE("The matchmaker groups players in the order they arrived", "[matchmaker]")
 {
 	Matchmaker matchmaker(3);
-	EXPECT_EQ(matchmaker.Add(kCorina), std::nullopt);
-	EXPECT_EQ(matchmaker.Add(kAna), std::nullopt);
-	EXPECT_THAT(matchmaker.Add(kBogdan), Optional(ElementsAre(kCorina, kAna, kBogdan)));
-	EXPECT_EQ(matchmaker.WaitingCount(), 0u);
+	CHECK(matchmaker.Add(kCorina) == std::nullopt);
+	CHECK(matchmaker.Add(kAna) == std::nullopt);
+	CHECK(matchmaker.Add(kBogdan) == std::vector{kCorina, kAna, kBogdan});
+	CHECK(matchmaker.WaitingCount() == 0);
 }
 
-TEST(Matchmaker, StartsOverAfterAFullGroup)
+TEST_CASE("The matchmaker starts over after a full group", "[matchmaker]")
 {
 	Matchmaker matchmaker(2);
-	EXPECT_EQ(matchmaker.Add(kAna), std::nullopt);
-	EXPECT_NE(matchmaker.Add(kBogdan), std::nullopt);
-	EXPECT_EQ(matchmaker.Add(kCorina), std::nullopt);
-	EXPECT_THAT(matchmaker.Add(kAna), Optional(ElementsAre(kCorina, kAna)));
+	CHECK(matchmaker.Add(kAna) == std::nullopt);
+	CHECK(matchmaker.Add(kBogdan) != std::nullopt);
+	CHECK(matchmaker.Add(kCorina) == std::nullopt);
+	CHECK(matchmaker.Add(kAna) == std::vector{kCorina, kAna});
 }
 
-TEST(Matchmaker, SkipsPlayersWhoStoppedWaiting)
+TEST_CASE("The matchmaker skips players who stopped waiting", "[matchmaker]")
 {
 	Matchmaker matchmaker(2);
-	EXPECT_EQ(matchmaker.Add(kAna), std::nullopt);
+	CHECK(matchmaker.Add(kAna) == std::nullopt);
 	matchmaker.Remove(kAna);
-	EXPECT_EQ(matchmaker.WaitingCount(), 0u);
-	EXPECT_EQ(matchmaker.Add(kBogdan), std::nullopt);
-	EXPECT_THAT(matchmaker.Add(kCorina), Optional(ElementsAre(kBogdan, kCorina)));
+	CHECK(matchmaker.WaitingCount() == 0);
+	CHECK(matchmaker.Add(kBogdan) == std::nullopt);
+	CHECK(matchmaker.Add(kCorina) == std::vector{kBogdan, kCorina});
 }
 
-TEST(Matchmaker, NeverMatchesAPlayerWithThemselves)
+TEST_CASE("The matchmaker never matches a player with themselves", "[matchmaker]")
 {
 	Matchmaker matchmaker(2);
-	EXPECT_EQ(matchmaker.Add(kAna), std::nullopt);
-	EXPECT_EQ(matchmaker.Add(kAna), std::nullopt);
-	EXPECT_EQ(matchmaker.WaitingCount(), 1u);
+	CHECK(matchmaker.Add(kAna) == std::nullopt);
+	CHECK(matchmaker.Add(kAna) == std::nullopt);
+	CHECK(matchmaker.WaitingCount() == 1);
 }
 
-TEST(Matchmaker, IgnoresRemovingSomeoneWhoDoesNotWait)
+TEST_CASE("The matchmaker ignores removing someone who doesn't wait", "[matchmaker]")
 {
 	Matchmaker matchmaker(2);
-	EXPECT_EQ(matchmaker.Add(kAna), std::nullopt);
+	CHECK(matchmaker.Add(kAna) == std::nullopt);
 	matchmaker.Remove(kBogdan);
-	EXPECT_EQ(matchmaker.WaitingCount(), 1u);
+	CHECK(matchmaker.WaitingCount() == 1);
 }

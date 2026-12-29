@@ -3,169 +3,150 @@
 
 #include <QTest>
 
-#include <gtest/gtest.h>
+#include <catch2/catch_test_macros.hpp>
 
 #include <memory>
-#include <string>
-#include <utility>
-#include <vector>
 
 namespace
 {
-	// Games between two players, for every combination of clients. Ana always
-	// connects first, so it matters who has which.
-	class Game : public testing::TestWithParam<std::pair<ClientKind, ClientKind>>
+	// Games between two players. Ana always connects first, so it matters who
+	// has which client.
+	class Game
 	{
 	protected:
 		ServerProcess server;
-		std::unique_ptr<Player> ana = OpenClient(GetParam().first);
-		std::unique_ptr<Player> bogdan = OpenClient(GetParam().second);
+		std::unique_ptr<Player> ana = OpenClient(ClientsToTest().first, server.Address());
+		std::unique_ptr<Player> bogdan = OpenClient(ClientsToTest().second, server.Address());
 	};
 
 	// What doesn't depend on the other player's client.
-	class OnePlayer : public testing::TestWithParam<ClientKind>
+	class OnePlayer
 	{
 	protected:
 		ServerProcess server;
-		std::unique_ptr<Player> ana = OpenClient(GetParam());
+		std::unique_ptr<Player> ana = OpenClient(ClientsToTest().first, server.Address());
 	};
-
-	std::vector<std::pair<ClientKind, ClientKind>> Pairs()
-	{
-		std::vector<std::pair<ClientKind, ClientKind>> pairs;
-		for (const ClientKind first : ClientKinds())
-		{
-			for (const ClientKind second : ClientKinds())
-			{
-				pairs.emplace_back(first, second);
-			}
-		}
-		return pairs;
-	}
 }
 
-INSTANTIATE_TEST_SUITE_P(EndToEnd, Game, testing::ValuesIn(Pairs()), [](const auto& test)
-{
-	return NameOf(test.param.first) + "And" + NameOf(test.param.second);
-});
-INSTANTIATE_TEST_SUITE_P(EndToEnd, OnePlayer, testing::ValuesIn(ClientKinds()), [](const auto& test) { return NameOf(test.param); });
+// Tests with the tag [two-players] run for every combination of clients, and
+// the others once for each client. See tests/CMakeLists.txt.
 
-TEST_P(Game, TwoPlayersPlay)
+TEST_CASE_METHOD(Game, "Two players play", "[two-players]")
 {
 	ana->Screenshot("1-connect");
 	ana->ConnectTo(server.Address(), "Ana");
-	EXPECT_TRUE(ana->Shows("Waiting for another player"));
+	CHECK(ana->Shows("Waiting for another player"));
 	ana->Screenshot("2-waiting");
 
 	bogdan->ConnectTo(server.Address(), "Bogdan");
-	EXPECT_TRUE(ana->Shows("Playing against Bogdan"));
-	EXPECT_TRUE(bogdan->Shows("Playing against Ana"));
-	EXPECT_TRUE(ana->Shows("What is 2 + 2?"));
+	CHECK(ana->Shows("Playing against Bogdan"));
+	CHECK(bogdan->Shows("Playing against Ana"));
+	CHECK(ana->Shows("What is 2 + 2?"));
 	ana->Screenshot("3-question");
 
 	ana->Click("four");
-	EXPECT_TRUE(ana->Shows("That's right!"));
-	EXPECT_FALSE(ana->CanClick("three"));
+	CHECK(ana->Shows("That's right!"));
+	CHECK_FALSE(ana->CanClick("three"));
 	ana->Screenshot("4-right");
 
 	bogdan->Click("three");
-	EXPECT_TRUE(bogdan->Shows("That's wrong."));
+	CHECK(bogdan->Shows("That's wrong."));
 	bogdan->Screenshot("5-wrong");
 	bogdan->Click("four");
-	EXPECT_TRUE(bogdan->Shows("That's right!"));
+	CHECK(bogdan->Shows("That's right!"));
 }
 
-TEST_P(Game, ThePlayerIsToldWhenTheOpponentClosesTheirWindow)
+TEST_CASE_METHOD(Game, "A player is told when the opponent closes their window", "[two-players]")
 {
 	ana->ConnectTo(server.Address(), "Ana");
-	EXPECT_TRUE(ana->Shows("Waiting"));
+	CHECK(ana->Shows("Waiting"));
 	bogdan->ConnectTo(server.Address(), "Bogdan");
-	EXPECT_TRUE(ana->Shows("Playing against Bogdan"));
+	CHECK(ana->Shows("Playing against Bogdan"));
 	bogdan->CloseWindow();
-	EXPECT_TRUE(ana->Shows("Bogdan left the game"));
+	CHECK(ana->Shows("Bogdan left the game"));
 	ana->Screenshot("6-left");
 }
 
-TEST_P(Game, APlayerWhoCancelsIsNotMatched)
+TEST_CASE_METHOD(Game, "A player who cancels is not matched", "[two-players]")
 {
-	const std::unique_ptr<Player> corina = OpenClient(GetParam().first);
+	const std::unique_ptr<Player> corina = OpenClient(ClientsToTest().first, server.Address());
 	ana->ConnectTo(server.Address(), "Ana");
-	EXPECT_TRUE(ana->Shows("Waiting"));
+	CHECK(ana->Shows("Waiting"));
 	ana->Click("Cancel");
-	EXPECT_TRUE(ana->Shows("Your name"));
+	CHECK(ana->Shows("Your name"));
 	QTest::qWait(100); // for the server to notice
 
 	bogdan->ConnectTo(server.Address(), "Bogdan");
-	EXPECT_TRUE(bogdan->Shows("Waiting"));
+	CHECK(bogdan->Shows("Waiting"));
 	corina->ConnectTo(server.Address(), "Corina");
-	EXPECT_TRUE(bogdan->Shows("Playing against Corina"));
+	CHECK(bogdan->Shows("Playing against Corina"));
 }
 
-TEST_P(Game, PlayersCanLeaveAndPlayAgain)
+TEST_CASE_METHOD(Game, "Players can leave and play again", "[two-players]")
 {
 	for (int round = 0; round < 2; ++round)
 	{
 		ana->ConnectTo(server.Address(), "Ana");
-		EXPECT_TRUE(ana->Shows("Waiting"));
+		CHECK(ana->Shows("Waiting"));
 		bogdan->ConnectTo(server.Address(), "Bogdan");
-		EXPECT_TRUE(ana->Shows("What is 2 + 2?"));
-		EXPECT_TRUE(bogdan->Shows("What is 2 + 2?"));
-		EXPECT_TRUE(ana->CanClick("four"));
+		CHECK(ana->Shows("What is 2 + 2?"));
+		CHECK(bogdan->Shows("What is 2 + 2?"));
+		CHECK(ana->CanClick("four"));
 		ana->Click("four");
-		EXPECT_TRUE(ana->Shows("That's right!"));
+		CHECK(ana->Shows("That's right!"));
 		ana->Click("Leave game");
-		EXPECT_TRUE(bogdan->Shows("Ana left the game"));
+		CHECK(bogdan->Shows("Ana left the game"));
 		bogdan->Click("Leave game");
-		EXPECT_TRUE(bogdan->Shows("Your name"));
+		CHECK(bogdan->Shows("Your name"));
 		QTest::qWait(100);
 	}
 }
 
-// The web client suggests the computer that its page came from.
-TEST_P(OnePlayer, SuggestsAServer)
+// The web client suggests the server that its page came from.
+TEST_CASE_METHOD(OnePlayer, "The client suggests a server")
 {
-	EXPECT_TRUE(ana->Shows(GetParam() == ClientKind::Web ? "127.0.0.1" : "localhost"));
+	CHECK(ana->Shows(ClientsToTest().first == ClientKind::Web ? server.Address() : "localhost"));
 }
 
-TEST_P(OnePlayer, WorksWithTheKeyboard)
+TEST_CASE_METHOD(OnePlayer, "The client works with the keyboard")
 {
 	ana->TypeAtOnce("Ana");
-	EXPECT_TRUE(ana->Shows("Ana"));
+	CHECK(ana->Shows("Ana"));
 	ana->Type("Server", server.Address());
 	ana->PressEnter();
-	EXPECT_TRUE(ana->Shows("Waiting for another player"));
+	CHECK(ana->Shows("Waiting for another player"));
 }
 
-TEST_P(OnePlayer, MistakesAreExplained)
+TEST_CASE_METHOD(OnePlayer, "Mistakes are explained")
 {
 	ana->Click("Connect");
-	EXPECT_TRUE(ana->Shows("Please enter your name."));
+	CHECK(ana->Shows("Please enter your name."));
 	ana->ConnectTo("not an address", "Ana");
-	EXPECT_TRUE(ana->Shows("The server address doesn't look right."));
+	CHECK(ana->Shows("The server address doesn't look right."));
 	ana->Screenshot("7-problem");
 }
 
-TEST_P(OnePlayer, SurvivesAServerThatCrashesAndComesBack)
+TEST_CASE_METHOD(OnePlayer, "The client survives a server that crashes and comes back")
 {
 	ana->ConnectTo(server.Address(), "Ana");
-	EXPECT_TRUE(ana->Shows("Waiting"));
+	CHECK(ana->Shows("Waiting"));
 	server.Kill();
-	EXPECT_TRUE(ana->Shows("The connection to the server was lost."));
+	CHECK(ana->Shows("The connection to the server was lost."));
 
 	ana->Click("Connect");
-	EXPECT_TRUE(ana->Shows("Can't connect to a quiz server"));
+	CHECK(ana->Shows("Can't connect to a quiz server"));
 
 	server.Start();
 	ana->Click("Connect");
-	EXPECT_TRUE(ana->Shows("Waiting for another player"));
+	CHECK(ana->Shows("Waiting for another player"));
 }
 
 #ifndef Q_OS_WIN
-TEST_P(OnePlayer, ThePlayerIsToldWhenTheServerShutsDown)
+TEST_CASE_METHOD(OnePlayer, "The player is told when the server shuts down")
 {
 	ana->ConnectTo(server.Address(), "Ana");
-	EXPECT_TRUE(ana->Shows("Waiting"));
+	CHECK(ana->Shows("Waiting"));
 	server.Stop();
-	EXPECT_TRUE(ana->Shows("The server was shut down."));
+	CHECK(ana->Shows("The server was shut down."));
 }
 #endif

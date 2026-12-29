@@ -109,6 +109,17 @@ function enableScreenReader() {
 	return button !== null;
 }
 
+// Runs in the page. Presses the key for this letter.
+function pressKeyFor(letter) {
+	let target = document.activeElement;
+	while (target.shadowRoot?.activeElement) {
+		target = target.shadowRoot.activeElement;
+	}
+	for (const type of ['keydown', 'keyup']) {
+		target.dispatchEvent(new KeyboardEvent(type, { key: letter, bubbles: true, composed: true, cancelable: true }));
+	}
+}
+
 // Runs in the page. Waits until everything that has changed so far is drawn.
 // Items get their new places just before that, and a click before would miss.
 function waitUntilDrawn() {
@@ -151,15 +162,37 @@ async function waitForItem(condition, description, milliseconds = patience) {
 	return item;
 }
 
+async function typeText(text) {
+	for (const letter of text) {
+		if (/[ -~]/.test(letter)) {
+			await page.keyboard.type(letter);
+		} else {
+			// Playwright only knows the keys of an English keyboard. It enters
+			// other letters without a key, which Qt ignores while there is a
+			// screen reader.
+			await page.evaluate(pressKeyFor, letter);
+		}
+	}
+}
+
 const isButton = (text) => (item) => item.kind === 'button' && item.text === text && item.enabled;
 
 const actions = {
-	async open() {
+	async open({ pageServer }) {
 		browser = await launchBrowser();
 		page = await browser.newPage({ viewport: { width: 720, height: 560 } });
 		page.on('pageerror', (error) => problems.push(error.message));
 		page.on('crash', () => problems.push('the page crashed'));
-		await page.goto(`http://127.0.0.1:${webServer.address().port}/`);
+		page.on('console', (message) => {
+			if (message.type() === 'error') {
+				console.error(message.text());
+			}
+			// Such as from the preset sanitize-web.
+			if (/Sanitizer:|runtime error:/.test(message.text())) {
+				problems.push(message.text());
+			}
+		});
+		await page.goto(`http://${pageServer || `127.0.0.1:${webServer.address().port}`}/`);
 		if (!(await waitFor(() => page.evaluate(enableScreenReader), 30000))) {
 			throw new Error("doesn't start");
 		}
@@ -172,13 +205,13 @@ const actions = {
 		await page.mouse.click(x, y);
 		await page.keyboard.press('ControlOrMeta+A');
 		await page.keyboard.press('Backspace');
-		await page.keyboard.type(text);
+		await typeText(text);
 		if (!(await waitFor(() => find((item) => isField(item) && item.text === text)))) {
 			throw new Error(`typing into ${label} doesn't work, it has "${(await find(isField))?.text}"`);
 		}
 	},
 
-	typeAtOnce: ({ text }) => page.keyboard.type(text),
+	typeAtOnce: ({ text }) => typeText(text),
 	pressEnter: () => page.keyboard.press('Enter'),
 
 	async click({ button }) {

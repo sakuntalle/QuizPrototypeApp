@@ -1,7 +1,8 @@
 #include "RunningServer.h"
 #include "TestClient.h"
+#include "tests/Printing.h"
 
-#include <gtest/gtest.h>
+#include <catch2/catch_test_macros.hpp>
 
 #include <memory>
 #include <string>
@@ -18,21 +19,21 @@ namespace
 	}
 }
 
-TEST(Game, TwoPlayersMeetAndAnswer)
+TEST_CASE("Two players meet and answer", "[server-game]")
 {
 	RunningServer server;
 	TestClient ana(server.Port(), "Ana");
 	TestClient bogdan(server.Port(), "Bogdan");
-	EXPECT_EQ(ana.Receive(), Game({"Bogdan"}));
-	EXPECT_EQ(bogdan.Receive(), Game({"Ana"}));
+	CHECK(ana.Receive() == Game({"Bogdan"}));
+	CHECK(bogdan.Receive() == Game({"Ana"}));
 
 	ana.Send(Answer{1});
-	EXPECT_EQ(ana.Receive(), ServerMessage{AnswerChecked{true}});
+	CHECK(ana.Receive() == ServerMessage{AnswerChecked{true}});
 	bogdan.Send(Answer{0});
-	EXPECT_EQ(bogdan.Receive(), ServerMessage{AnswerChecked{false}});
+	CHECK(bogdan.Receive() == ServerMessage{AnswerChecked{false}});
 }
 
-TEST(Game, TenPlayersShareALobby)
+TEST_CASE("Ten players share a lobby", "[server-game]")
 {
 	RunningServer server({}, 10);
 	std::vector<std::unique_ptr<TestClient>> players;
@@ -40,29 +41,29 @@ TEST(Game, TenPlayersShareALobby)
 	{
 		players.push_back(std::make_unique<TestClient>(server.Port(), std::to_string(i)));
 	}
-	EXPECT_EQ(players[0]->Receive(), Game({"1", "2", "3", "4", "5", "6", "7", "8", "9"}));
-	EXPECT_EQ(players[9]->Receive(), Game({"0", "1", "2", "3", "4", "5", "6", "7", "8"}));
+	CHECK(players[0]->Receive() == Game({"1", "2", "3", "4", "5", "6", "7", "8", "9"}));
+	CHECK(players[9]->Receive() == Game({"0", "1", "2", "3", "4", "5", "6", "7", "8"}));
 }
 
-TEST(Game, TheOpponentIsToldWhenAPlayerLeaves)
+TEST_CASE("The opponent is told when a player leaves", "[server-game]")
 {
 	RunningServer server;
 	for (const bool politely : {true, false})
 	{
 		TestClient ana(server.Port(), "Ana");
 		TestClient bogdan(server.Port(), "Bogdan");
-		EXPECT_EQ(ana.Receive(), Game({"Bogdan"}));
-		EXPECT_EQ(bogdan.Receive(), Game({"Ana"}));
+		CHECK(ana.Receive() == Game({"Bogdan"}));
+		CHECK(bogdan.Receive() == Game({"Ana"}));
 
 		politely ? bogdan.Close() : bogdan.Drop();
-		EXPECT_EQ(ana.Receive(), ServerMessage{OpponentLeft{"Bogdan"}});
+		CHECK(ana.Receive() == ServerMessage{OpponentLeft{"Bogdan"}});
 		ana.Close();
 	}
 }
 
 // The old server didn't notice when a waiting player left, and stopped
 // accepting players when a connection was reset.
-TEST(Game, APlayerWhoLeftIsNotMatched)
+TEST_CASE("A player who left is not matched", "[server-game]")
 {
 	RunningServer server;
 	for (const bool politely : {true, false})
@@ -74,16 +75,16 @@ TEST(Game, APlayerWhoLeftIsNotMatched)
 
 		TestClient ana(server.Port(), "Ana");
 		TestClient bogdan(server.Port(), "Bogdan");
-		EXPECT_EQ(ana.Receive(), Game({"Bogdan"}));
-		EXPECT_EQ(bogdan.Receive(), Game({"Ana"}));
+		CHECK(ana.Receive() == Game({"Bogdan"}));
+		CHECK(bogdan.Receive() == Game({"Ana"}));
 		ana.Close();
-		EXPECT_EQ(bogdan.Receive(), ServerMessage{OpponentLeft{"Ana"}});
+		CHECK(bogdan.Receive() == ServerMessage{OpponentLeft{"Ana"}});
 		bogdan.Close();
 	}
 }
 
 // The old server crashed with about eight players.
-TEST(Game, ManyPlayersPlayAtTheSameTime)
+TEST_CASE("Many players play at the same time", "[server-game]")
 {
 	RunningServer server;
 	std::vector<std::unique_ptr<TestClient>> players;
@@ -94,11 +95,11 @@ TEST(Game, ManyPlayersPlayAtTheSameTime)
 	for (int i = 0; i < 200; ++i)
 	{
 		// Neighbours play together: 0 and 1, 2 and 3, ...
-		EXPECT_EQ(players[i]->Receive(), Game({std::to_string(i ^ 1)}));
+		CHECK(players[i]->Receive() == Game({std::to_string(i ^ 1)}));
 		players[i]->Send(Answer{1});
 	}
 	for (const auto& player : players)
 	{
-		EXPECT_EQ(player->Receive(), ServerMessage{AnswerChecked{true}});
+		CHECK(player->Receive() == ServerMessage{AnswerChecked{true}});
 	}
 }

@@ -2,6 +2,8 @@
 
 #include "core/GameHub.h"
 #include "server/Session.h"
+#include "server/WebFiles.h"
+#include "server/WebRequests.h"
 
 #include <boost/asio.hpp>
 
@@ -16,8 +18,9 @@
 
 namespace quiz
 {
-	// Accepts players and connects them to the game. Runs on one thread, the
-	// one that runs the executor, and must outlive that run.
+	// Accepts players and connects them to the game. Also sends the web client
+	// to browsers, on the same port. Runs on one thread, the one that runs the
+	// executor, and must outlive that run.
 	class GameServer
 	{
 	public:
@@ -27,7 +30,11 @@ namespace quiz
 			std::uint16_t port = 2016; // 0 for any free one
 			// For a connected client to log in.
 			std::chrono::milliseconds loginTimeout = std::chrono::seconds(10);
-			Session::Timeouts timeouts;
+			// Between two messages that tell a player that the server is still there.
+			std::chrono::milliseconds keepAlive = std::chrono::seconds(10);
+			Session::Timeouts timeouts{};
+			// Empty to have no web client.
+			WebFiles webFiles{};
 		};
 
 		GameServer(boost::asio::any_io_executor executor, GameHub hub, Settings settings);
@@ -41,6 +48,9 @@ namespace quiz
 	private:
 		[[nodiscard]] boost::asio::awaitable<void> Accept();
 		[[nodiscard]] boost::asio::awaitable<void> Serve(boost::asio::ip::tcp::socket socket);
+		[[nodiscard]] boost::asio::awaitable<void> Play(boost::asio::ip::tcp::socket socket, WebRequest request);
+
+		[[nodiscard]] boost::asio::awaitable<void> KeepPlayersInformed();
 
 		void Handle(Session& session, std::optional<PlayerId>& player, const std::string& text);
 		void Reject(Session& session, protocol::ErrorCode code);
@@ -50,7 +60,11 @@ namespace quiz
 		GameHub m_hub;
 		Settings m_settings;
 		boost::asio::ip::tcp::acceptor m_acceptor;
-		// Serve() owns the sessions, and removes them from here before they end.
+		boost::asio::steady_timer m_keepAliveTimer;
+		// The connections that aren't in a session (yet). Serve() owns them, and
+		// removes them from here before they end.
+		std::unordered_set<boost::beast::tcp_stream*> m_visitors;
+		// Play() owns the sessions, and removes them from here before they end.
 		std::unordered_set<Session*> m_sessions;
 		std::unordered_map<PlayerId, Session*> m_players;
 	};

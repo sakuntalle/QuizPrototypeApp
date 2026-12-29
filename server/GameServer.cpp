@@ -35,6 +35,7 @@ namespace quiz
 		, m_hub(std::move(hub))
 		, m_settings(std::move(settings))
 		, m_acceptor(m_executor)
+		, m_keepAliveTimer(m_executor)
 	{
 	}
 
@@ -53,6 +54,7 @@ namespace quiz
 			m_acceptor.listen();
 			const std::uint16_t port = m_acceptor.local_endpoint().port();
 			asio::co_spawn(m_executor, Accept(), Rethrow);
+			asio::co_spawn(m_executor, KeepPlayersInformed(), Rethrow);
 			return port;
 		}
 		catch (const boost::system::system_error& error)
@@ -66,6 +68,11 @@ namespace quiz
 	{
 		boost::system::error_code ignored;
 		m_acceptor.close(ignored);
+		m_keepAliveTimer.cancel();
+		for (boost::beast::tcp_stream* visitor : m_visitors)
+		{
+			visitor->close();
+		}
 		for (Session* session : m_sessions)
 		{
 			session->Close(Session::CloseCode::going_away, "the server is shutting down");
@@ -95,11 +102,23 @@ namespace quiz
 
 	asio::awaitable<void> GameServer::Serve(tcp::socket socket)
 	{
+		boost::beast::tcp_stream stream(std::move(socket));
+		m_visitors.insert(&stream);
+		std::optional<WebRequest> request = co_await AnswerWebRequests(stream, m_settings.webFiles, m_settings.timeouts.handshake);
+		m_visitors.erase(&stream);
+		if (request)
+		{
+			co_await Play(stream.release_socket(), std::move(*request));
+		}
+	}
+
+	asio::awaitable<void> GameServer::Play(tcp::socket socket, WebRequest request)
+	{
 		const auto session = std::make_shared<Session>(std::move(socket), m_settings.timeouts);
 		m_sessions.insert(session.get());
 
 		std::optional<PlayerId> player;
-		if (co_await session->Open())
+		if (co_await session->Open(request))
 		{
 			asio::steady_timer loginTimer(m_executor, m_settings.loginTimeout);
 			loginTimer.async_wait([weak = std::weak_ptr(session)](const boost::system::error_code& error)
@@ -128,6 +147,24 @@ namespace quiz
 		}
 	}
 
+	asio::awaitable<void> GameServer::KeepPlayersInformed()
+	{
+		const std::string text = protocol::Serialize(protocol::ServerMessage{protocol::KeepAlive{m_settings.keepAlive}});
+		for (;;)
+		{
+			m_keepAliveTimer.expires_after(m_settings.keepAlive);
+			co_await m_keepAliveTimer.async_wait(kResult);
+			if (!m_acceptor.is_open())
+			{
+				co_return;
+			}
+			for (const auto& [player, session] : m_players)
+			{
+				session->Send(text);
+			}
+		}
+	}
+
 	void GameServer::Handle(Session& session, std::optional<PlayerId>& player, const std::string& text)
 	{
 		const auto message = protocol::ParseClientMessage(text);
@@ -145,6 +182,8 @@ namespace quiz
 			const GameHub::JoinResult joined = m_hub.Join(login->name);
 			player = joined.player;
 			m_players.emplace(joined.player, &session);
+			// First, so that the player notices a lost connection from the start.
+			session.Send(protocol::Serialize(protocol::ServerMessage{protocol::KeepAlive{m_settings.keepAlive}}));
 			Deliver(joined.messages);
 		}
 		else if (const auto* answer = std::get_if<protocol::Answer>(&*message))

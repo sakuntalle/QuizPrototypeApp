@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 namespace asio = boost::asio;
 namespace beast = boost::beast;
@@ -61,6 +62,23 @@ void TestClient::SendBinary(const std::string& data)
 }
 
 quiz::protocol::ServerMessage TestClient::Receive()
+{
+	for (;;)
+	{
+		const quiz::protocol::ServerMessage message = ReceiveAny();
+		if (!std::holds_alternative<quiz::protocol::KeepAlive>(message))
+		{
+			return message;
+		}
+	}
+}
+
+quiz::protocol::KeepAlive TestClient::ReceiveKeepAlive()
+{
+	return std::get<quiz::protocol::KeepAlive>(ReceiveAny());
+}
+
+quiz::protocol::ServerMessage TestClient::ReceiveAny()
 {
 	Check(Wait([&](Handler done)
 	{

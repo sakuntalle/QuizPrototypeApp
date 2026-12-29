@@ -16,7 +16,7 @@ int main(int argc, char* argv[])
 
 	QQmlApplicationEngine engine;
 #ifdef __EMSCRIPTEN__
-	engine.setInitialProperties({{"defaultServer", quiz::PageHost()}});
+	engine.setInitialProperties({{"defaultServer", quiz::PageAddress()}});
 #endif
 	engine.loadFromModule("Quiz", "Main");
 	if (engine.rootObjects().isEmpty())

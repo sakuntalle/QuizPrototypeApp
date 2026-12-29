@@ -1,5 +1,7 @@
 #pragma once
 
+#include "server/WebRequests.h"
+
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/websocket.hpp>
@@ -32,8 +34,9 @@ namespace quiz
 
 		Session(boost::asio::ip::tcp::socket socket, const Timeouts& timeouts);
 
-		// Returns false if the other side doesn't open a WebSocket connection.
-		[[nodiscard]] boost::asio::awaitable<bool> Open();
+		// Accepts the other side's request for a WebSocket connection. Returns
+		// false if that fails.
+		[[nodiscard]] boost::asio::awaitable<bool> Open(const WebRequest& request);
 
 		// Returns the next message, or nothing once the connection is closed.
 		// A binary message, which no client of ours sends, is returned empty.

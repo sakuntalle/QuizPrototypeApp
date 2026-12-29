@@ -29,7 +29,9 @@ public:
 	void SendText(const std::string& text);
 	void SendBinary(const std::string& data);
 
+	// Skips the messages that only say that the server is still there.
 	[[nodiscard]] quiz::protocol::ServerMessage Receive();
+	[[nodiscard]] quiz::protocol::KeepAlive ReceiveKeepAlive();
 
 	// Waits for the server to close the connection, and returns the reason it
 	// gave, or CloseCode::none if it just cut the connection. Throws if a
@@ -45,6 +47,7 @@ public:
 private:
 	using Handler = std::function<void(boost::system::error_code)>;
 
+	[[nodiscard]] quiz::protocol::ServerMessage ReceiveAny();
 	[[nodiscard]] boost::system::error_code Wait(const std::function<void(Handler)>& start);
 	void Check(boost::system::error_code error) const;
 

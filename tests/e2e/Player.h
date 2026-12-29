@@ -4,8 +4,7 @@
 
 #include <chrono>
 #include <memory>
-#include <string>
-#include <vector>
+#include <utility>
 
 // Someone with a client on the screen, used the way a player does: it finds
 // things by the text they show, and clicks and types. Everything waits for a
@@ -15,7 +14,7 @@ class Player
 public:
 	virtual ~Player() = default;
 
-	// Replaces what is in the field with this label. Plain letters only.
+	// Replaces what is in the field with this label.
 	virtual void Type(const QString& label, const QString& text) = 0;
 
 	// Types without clicking anywhere first.
@@ -50,9 +49,11 @@ enum class ClientKind
 	Web
 };
 
-// The kinds to test: the web client only if this build was given one.
-[[nodiscard]] std::vector<ClientKind> ClientKinds();
+// The clients of the first and the second player. ctest runs the same tests with
+// different ones, and names them in QUIZ_CLIENTS, such as "desktop-web". Desktop
+// clients if that isn't set.
+[[nodiscard]] std::pair<ClientKind, ClientKind> ClientsToTest();
 
-[[nodiscard]] std::string NameOf(ClientKind kind);
-
-[[nodiscard]] std::unique_ptr<Player> OpenClient(ClientKind kind);
+// The web client's page comes from this server, or from one just for the page if
+// this is empty. The desktop client doesn't need it.
+[[nodiscard]] std::unique_ptr<Player> OpenClient(ClientKind kind, const QString& pageServer = {});

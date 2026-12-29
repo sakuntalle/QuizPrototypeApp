@@ -1,20 +1,20 @@
 # QuizApp: a multiplayer quiz server and its clients, in C++23.
 #
-#   cmake --preset debug
-#   cmake --build --preset debug
-#   ctest --preset debug
+#   cmake --workflow --preset desktop-binaries-debug
+#   ctest --preset desktop-binaries-debug
 #
-# The first configure downloads Boost, SQLite and GoogleTest (see
-# cmake/QuizDependencies.cmake).
+# The first configure downloads Qt (see cmake/QuizDownloads.cmake), and Boost,
+# SQLite and Catch2 (see cmake/QuizDependencies.cmake).
 
 cmake_minimum_required(VERSION 3.25)
 
 project(QuizApp LANGUAGES CXX)
 
-option(QUIZ_BUILD_CLIENT "Build the client, which needs Qt 6" ON)
+option(QUIZ_BUILD_CLIENT "Build the client" ON)
 option(QUIZ_BUILD_TESTS "Build the tests" ON)
 set(QUIZ_WEB_CLIENT ""
-    CACHE PATH "Folder with the web client, from an Emscripten build, to test it together with this build; empty to test only the desktop client")
+    CACHE PATH "Set by the web build, when it builds the end-to-end tests of its client: the folder with that client")
+mark_as_advanced(QUIZ_WEB_CLIENT)
 set(QUIZ_SANITIZE ""
     CACHE STRING "Checks to run the code with: address,undefined or thread; empty for none")
 
@@ -29,19 +29,35 @@ else()
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Set globally, so that it covers the third-party code too.
-if(QUIZ_SANITIZE)
-    if(MSVC)
-        add_compile_options("/fsanitize=${QUIZ_SANITIZE}")
-    else()
-        add_compile_options("-fsanitize=${QUIZ_SANITIZE}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
-        add_link_options("-fsanitize=${QUIZ_SANITIZE}")
-    endif()
-endif()
-
 if(NOT EMSCRIPTEN)
     enable_language(C) # for SQLite
 endif()
+
+# Set globally, so that it covers the third-party code too.
+if(QUIZ_SANITIZE)
+    if(MSVC)
+        if(NOT QUIZ_SANITIZE MATCHES "address")
+            message(FATAL_ERROR "Visual Studio's compiler can only check for memory errors, not \"${QUIZ_SANITIZE}\".")
+        endif()
+        message(STATUS "Checking only for memory errors, as Visual Studio's compiler has no other checks")
+        add_compile_options(/fsanitize=address)
+        # These don't work together with the checks.
+        string(REGEX REPLACE "[/-]RTC[1csu]+" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+        string(REGEX REPLACE "[/-]RTC[1csu]+" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+        string(REGEX REPLACE "/INCREMENTAL(:YES)?" "/INCREMENTAL:NO" CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG}")
+        # Checks inside strings and vectors need every library to have them, and
+        # the downloaded Qt doesn't.
+        add_compile_definitions(_DISABLE_STL_ANNOTATION)
+    else()
+        add_compile_options("-fsanitize=${QUIZ_SANITIZE}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
+        add_link_options("-fsanitize=${QUIZ_SANITIZE}")
+        if(EMSCRIPTEN)
+            # The checks need far more memory than a program usually gets.
+            add_link_options(-sALLOW_MEMORY_GROWTH)
+        endif()
+    endif()
+endif()
+
 include(cmake/QuizDependencies.cmake)
 if(QUIZ_BUILD_CLIENT)
     include(cmake/QuizQt.cmake)

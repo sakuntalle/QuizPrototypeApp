@@ -37,9 +37,9 @@ namespace quiz
 		m_stream.read_message_max(protocol::kMaxClientMessageBytes);
 	}
 
-	asio::awaitable<bool> Session::Open()
+	asio::awaitable<bool> Session::Open(const WebRequest& request)
 	{
-		const auto [error] = co_await m_stream.async_accept(kResult);
+		const auto [error] = co_await m_stream.async_accept(request, kResult);
 		co_return !error;
 	}
 

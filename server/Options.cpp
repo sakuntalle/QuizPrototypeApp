@@ -17,7 +17,8 @@ namespace quiz
 				options.help = true;
 				continue;
 			}
-			if (name != "--address" && name != "--port" && name != "--database" && name != "--import-questions")
+			if (name != "--address" && name != "--port" && name != "--database"
+				&& name != "--import-questions" && name != "--web-client")
 			{
 				return std::unexpected(std::format("unknown option {}", name));
 			}
@@ -38,6 +39,10 @@ namespace quiz
 			else if (name == "--import-questions")
 			{
 				options.importQuestions = value;
+			}
+			else if (name == "--web-client")
+			{
+				options.webClient = value;
 			}
 			else
 			{

@@ -194,6 +194,10 @@ namespace quiz::protocol
 			{
 				return json::object{{"type", "opponent_left"}, {"name", opponent.name}};
 			},
+			[](const KeepAlive& keepAlive)
+			{
+				return json::object{{"type", "keep_alive"}, {"next_ms", keepAlive.next.count()}};
+			},
 			[](const Error& error)
 			{
 				return json::object{{"type", "error"}, {"code", ErrorName(error.code)}};
@@ -252,6 +256,14 @@ namespace quiz::protocol
 			if (std::optional<std::string> name = GetString(*object, "name"))
 			{
 				return OpponentLeft{std::move(*name)};
+			}
+		}
+		if (type == "keep_alive")
+		{
+			const std::optional<std::int64_t> next = GetInteger(*object, "next_ms");
+			if (next && *next > 0 && *next <= kMaxKeepAlive.count())
+			{
+				return KeepAlive{std::chrono::milliseconds(*next)};
 			}
 		}
 		if (type == "error")

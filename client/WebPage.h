@@ -7,8 +7,9 @@ class QQuickWindow;
 // What the client needs from the web page it runs in.
 namespace quiz
 {
-	// The host the page came from, which most likely runs the game server too.
-	QString PageHost();
+	// The address that the page came from. The game server sends the page, so
+	// this is its address too.
+	QString PageAddress();
 
 	// Tells the browser where buttons and texts are after they have moved, for
 	// screen readers that find them by touch. Qt only does this for items that

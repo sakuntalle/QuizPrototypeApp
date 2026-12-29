@@ -25,11 +25,16 @@ ServerProcess::~ServerProcess()
 void ServerProcess::Start()
 {
 	m_process.setProcessChannelMode(QProcess::MergedChannels);
-	m_process.start(QUIZ_SERVER_PROGRAM, {
+	QStringList arguments = {
 		"--port", m_port,
 		"--database", m_folder.filePath("quiz.db"),
 		"--import-questions", m_folder.filePath("questions.txt"),
-	});
+	};
+	if (*QUIZ_WEB_CLIENT != '\0')
+	{
+		arguments << "--web-client" << QUIZ_WEB_CLIENT;
+	}
+	m_process.start(QUIZ_SERVER_PROGRAM, arguments);
 
 	static const QRegularExpression listening("listening on \\S+ port (\\d+)");
 	QString output;

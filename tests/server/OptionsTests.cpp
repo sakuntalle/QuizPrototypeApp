@@ -1,11 +1,13 @@
 #include "server/Options.h"
+#include "tests/Printing.h"
 
-#include <gmock/gmock.h>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <vector>
 
 using quiz::Options;
-using testing::HasSubstr;
+using Catch::Matchers::ContainsSubstring;
 
 namespace
 {
@@ -15,34 +17,37 @@ namespace
 	}
 }
 
-TEST(Options, HaveDefaults)
+TEST_CASE("The options of the server have defaults", "[options]")
 {
 	const auto options = Parse({});
-	ASSERT_TRUE(options);
-	EXPECT_EQ(options->address, "127.0.0.1");
-	EXPECT_EQ(options->port, 2016);
-	EXPECT_EQ(options->database, "quiz.db");
-	EXPECT_EQ(options->importQuestions, std::nullopt);
-	EXPECT_FALSE(options->help);
+	REQUIRE(options);
+	CHECK(options->address == "127.0.0.1");
+	CHECK(options->port == 2016);
+	CHECK(options->database == "quiz.db");
+	CHECK(options->importQuestions == std::nullopt);
+	CHECK(options->webClient == std::nullopt);
+	CHECK_FALSE(options->help);
 }
 
-TEST(Options, CanAllBeSet)
+TEST_CASE("The options of the server can all be set", "[options]")
 {
-	const auto options = Parse({"--address", "::1", "--port", "0", "--database", "a b.db", "--import-questions", "q.txt", "--help"});
-	ASSERT_TRUE(options) << options.error();
-	EXPECT_EQ(options->address, "::1");
-	EXPECT_EQ(options->port, 0);
-	EXPECT_EQ(options->database, "a b.db");
-	EXPECT_EQ(options->importQuestions, "q.txt");
-	EXPECT_TRUE(options->help);
+	const auto options = Parse({"--address", "::1", "--port", "0", "--database", "a b.db", "--import-questions", "q.txt", "--web-client", "site", "--help"});
+	REQUIRE(options);
+	CHECK(options->address == "::1");
+	CHECK(options->port == 0);
+	CHECK(options->database == "a b.db");
+	CHECK(options->importQuestions == "q.txt");
+	CHECK(options->webClient == "site");
+	CHECK(options->help);
 }
 
-TEST(Options, MistakesAreExplained)
+TEST_CASE("Mistakes in the options of the server are explained", "[options]")
 {
-	EXPECT_THAT(Parse({"--prot", "1"}).error(), HasSubstr("unknown option --prot"));
-	EXPECT_THAT(Parse({"--port"}).error(), HasSubstr("--port needs a value"));
+	CHECK_THAT(Parse({"--prot", "1"}).error(), ContainsSubstring("unknown option --prot"));
+	CHECK_THAT(Parse({"--port"}).error(), ContainsSubstring("--port needs a value"));
 	for (const char* port : {"", "x", "80x", "-1", "65536"})
 	{
-		EXPECT_THAT(Parse({"--port", port}).error(), HasSubstr("not a port number")) << port;
+		CAPTURE(port);
+		CHECK_THAT(Parse({"--port", port}).error(), ContainsSubstring("not a port number"));
 	}
 }
