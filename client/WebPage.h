@@ -9,7 +9,7 @@ namespace quiz
 {
 	// The address that the page came from. The game server sends the page, so
 	// this is its address too.
-	QString PageAddress();
+	[[nodiscard]] QString PageAddress();
 
 	// Tells the browser where buttons and texts are after they have moved, for
 	// screen readers that find them by touch. Qt only does this for items that

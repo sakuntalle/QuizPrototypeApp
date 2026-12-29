@@ -36,7 +36,7 @@ public:
 	[[nodiscard]] QString Address() const { return QString("127.0.0.1:%1").arg(m_server.serverPort()); }
 
 	// Waits for a client, and returns its connection.
-	QWebSocket& Accept()
+	[[nodiscard]] QWebSocket& Accept()
 	{
 		if (!QTest::qWaitFor([this] { return !m_waiting.isEmpty(); }))
 		{
@@ -46,7 +46,7 @@ public:
 	}
 
 	// Waits for the next message of a client.
-	std::optional<quiz::protocol::ClientMessage> Receive()
+	[[nodiscard]] std::optional<quiz::protocol::ClientMessage> Receive()
 	{
 		if (!QTest::qWaitFor([this] { return !m_received.isEmpty(); }))
 		{

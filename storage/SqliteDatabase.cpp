@@ -11,7 +11,7 @@ namespace quiz
 		constexpr int kBusyTimeoutMs = 5000;
 
 		// SQLite wants UTF-8, on Windows too.
-		std::string ToUtf8(const std::filesystem::path& path)
+		[[nodiscard]] std::string ToUtf8(const std::filesystem::path& path)
 		{
 			const std::u8string text = path.u8string();
 			return {text.begin(), text.end()};
@@ -86,6 +86,14 @@ namespace quiz
 			throw SqliteError(sqlite3_errmsg(m_database));
 		}
 		return result == SQLITE_ROW;
+	}
+
+	void SqliteStatement::Run()
+	{
+		if (Step())
+		{
+			throw SqliteError("the statement returned rows");
+		}
 	}
 
 	void SqliteStatement::Reset()

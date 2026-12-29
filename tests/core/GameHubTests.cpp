@@ -17,13 +17,13 @@ using protocol::Error;
 using protocol::ErrorCode;
 using protocol::GameStarted;
 using protocol::LoggedIn;
-using protocol::OpponentLeft;
+using protocol::OpponentForfeit;
 using Catch::Matchers::ContainsSubstring;
 
 template <>
 struct Catch::StringMaker<Outgoing>
 {
-	static std::string convert(const Outgoing& outgoing)
+	[[nodiscard]] static std::string convert(const Outgoing& outgoing)
 	{
 		return "to " + Catch::Detail::stringify(outgoing.to) + ": " + Catch::Detail::stringify(outgoing.message);
 	}
@@ -33,16 +33,16 @@ namespace
 {
 	using Messages = std::vector<Outgoing>;
 
-	const Question kQuestion{"What is 2 + 2?", {"3", "4", "5", "6"}, 1};
+	const Question kQuestion{.text = "What is 2 + 2?", .options = {"3", "4", "5", "6"}, .correctOption = 1};
 
 	GameHub MakeHub(std::size_t playersPerLobby = 2, std::vector<Question> questions = {kQuestion})
 	{
 		return GameHub::Create(std::move(questions), {.playersPerLobby = playersPerLobby, .seed = 2016}).value();
 	}
 
-	GameStarted Game(std::vector<std::string> opponents)
+	[[nodiscard]] GameStarted Game(std::vector<std::string> opponents)
 	{
-		return {std::move(opponents), kQuestion.text, kQuestion.options};
+		return {.opponents = std::move(opponents), .question = kQuestion.text, .options = kQuestion.options};
 	}
 }
 
@@ -50,7 +50,7 @@ TEST_CASE("The first player waits", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const auto [ana, messages] = hub.Join("Ana");
-	CHECK(messages == Messages{Outgoing{ana, LoggedIn{}}});
+	CHECK(messages == Messages{Outgoing{.to = ana, .message = LoggedIn{}}});
 	CHECK(hub.LobbyCount() == 0);
 }
 
@@ -60,9 +60,9 @@ TEST_CASE("The second player starts a game", "[game-hub]")
 	const PlayerId ana = hub.Join("Ana").player;
 	const auto [bogdan, messages] = hub.Join("Bogdan");
 	CHECK(messages == Messages{
-		Outgoing{bogdan, LoggedIn{}},
-		Outgoing{ana, Game({"Bogdan"})},
-		Outgoing{bogdan, Game({"Ana"})}});
+		Outgoing{.to = bogdan, .message = LoggedIn{}},
+		Outgoing{.to = ana, .message = Game({"Bogdan"})},
+		Outgoing{.to = bogdan, .message = Game({"Ana"})}});
 	CHECK(hub.LobbyCount() == 1);
 }
 
@@ -71,19 +71,19 @@ TEST_CASE("Only the answering player is told if they are right", "[game-hub]")
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{ana, AnswerChecked{true}}});
-	CHECK(hub.Answer(bogdan, 0) == Messages{Outgoing{bogdan, AnswerChecked{false}}});
-	CHECK(hub.Answer(bogdan, 99) == Messages{Outgoing{bogdan, AnswerChecked{false}}});
+	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{.to = ana, .message = AnswerChecked{true}}});
+	CHECK(hub.Answer(bogdan, 0) == Messages{Outgoing{.to = bogdan, .message = AnswerChecked{false}}});
+	CHECK(hub.Answer(bogdan, 99) == Messages{Outgoing{.to = bogdan, .message = AnswerChecked{false}}});
 }
 
 TEST_CASE("Answers outside a game are rejected", "[game-hub]")
 {
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
-	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{ana, Error{ErrorCode::NotInGame}}});
+	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{.to = ana, .message = Error{ErrorCode::NotInGame}}});
 
 	constexpr PlayerId stranger{999};
-	CHECK(hub.Answer(stranger, 1) == Messages{Outgoing{stranger, Error{ErrorCode::NotInGame}}});
+	CHECK(hub.Answer(stranger, 1) == Messages{Outgoing{.to = stranger, .message = Error{ErrorCode::NotInGame}}});
 }
 
 TEST_CASE("A lobby can have more than two players", "[game-hub]")
@@ -94,10 +94,10 @@ TEST_CASE("A lobby can have more than two players", "[game-hub]")
 	CHECK(hub.LobbyCount() == 0);
 	const auto [corina, messages] = hub.Join("Corina");
 	CHECK(messages == Messages{
-		Outgoing{corina, LoggedIn{}},
-		Outgoing{ana, Game({"Bogdan", "Corina"})},
-		Outgoing{bogdan, Game({"Ana", "Corina"})},
-		Outgoing{corina, Game({"Ana", "Bogdan"})}});
+		Outgoing{.to = corina, .message = LoggedIn{}},
+		Outgoing{.to = ana, .message = Game({"Bogdan", "Corina"})},
+		Outgoing{.to = bogdan, .message = Game({"Ana", "Corina"})},
+		Outgoing{.to = corina, .message = Game({"Ana", "Bogdan"})}});
 }
 
 // The old server left the other player waiting without a word.
@@ -108,9 +108,9 @@ TEST_CASE("The others are told when a player leaves", "[game-hub]")
 	const PlayerId bogdan = hub.Join("Bogdan").player;
 	const PlayerId corina = hub.Join("Corina").player;
 	CHECK(hub.Leave(bogdan) == Messages{
-		Outgoing{ana, OpponentLeft{"Bogdan"}},
-		Outgoing{corina, OpponentLeft{"Bogdan"}}});
-	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{ana, AnswerChecked{true}}});
+		Outgoing{.to = ana, .message = OpponentForfeit{"Bogdan"}},
+		Outgoing{.to = corina, .message = OpponentForfeit{"Bogdan"}}});
+	CHECK(hub.Answer(ana, 1) == Messages{Outgoing{.to = ana, .message = AnswerChecked{true}}});
 }
 
 // The old server could pair a new player with one who was already gone.
@@ -122,9 +122,9 @@ TEST_CASE("Players who left are not matched", "[game-hub]")
 	CHECK(hub.LobbyCount() == 0);
 	const auto [corina, messages] = hub.Join("Corina");
 	CHECK(messages == Messages{
-		Outgoing{corina, LoggedIn{}},
-		Outgoing{bogdan, Game({"Corina"})},
-		Outgoing{corina, Game({"Bogdan"})}});
+		Outgoing{.to = corina, .message = LoggedIn{}},
+		Outgoing{.to = bogdan, .message = Game({"Corina"})},
+		Outgoing{.to = corina, .message = Game({"Bogdan"})}});
 }
 
 TEST_CASE("Leaving twice does nothing", "[game-hub]")
@@ -132,7 +132,7 @@ TEST_CASE("Leaving twice does nothing", "[game-hub]")
 	GameHub hub = MakeHub();
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	CHECK(hub.Leave(ana) == Messages{Outgoing{bogdan, OpponentLeft{"Ana"}}});
+	CHECK(hub.Leave(ana) == Messages{Outgoing{.to = bogdan, .message = OpponentForfeit{"Ana"}}});
 	CHECK(hub.Leave(ana) == Messages{});
 	CHECK(hub.PlayerCount() == 1);
 }
@@ -144,17 +144,17 @@ TEST_CASE("Players may share a name", "[game-hub]")
 	const auto [second, messages] = hub.Join("Ana");
 	CHECK(first != second);
 	CHECK(messages == Messages{
-		Outgoing{second, LoggedIn{}},
-		Outgoing{first, Game({"Ana"})},
-		Outgoing{second, Game({"Ana"})}});
+		Outgoing{.to = second, .message = LoggedIn{}},
+		Outgoing{.to = first, .message = Game({"Ana"})},
+		Outgoing{.to = second, .message = Game({"Ana"})}});
 }
 
 TEST_CASE("Every question gets picked", "[game-hub]")
 {
 	GameHub hub = MakeHub(2, {
-		{"First?", {"a", "b", "c", "d"}, 0},
-		{"Second?", {"a", "b", "c", "d"}, 0},
-		{"Third?", {"a", "b", "c", "d"}, 0},
+		{.text = "First?", .options = {"a", "b", "c", "d"}, .correctOption = 0},
+		{.text = "Second?", .options = {"a", "b", "c", "d"}, .correctOption = 0},
+		{.text = "Third?", .options = {"a", "b", "c", "d"}, .correctOption = 0},
 	});
 	std::set<std::string> seen;
 	for (int player = 0; player < 200; ++player)
@@ -175,7 +175,7 @@ TEST_CASE("The largest game fits in a message", "[game-hub]")
 	// Control characters take six bytes each in JSON, the worst case.
 	const std::string option(Question::kMaxOptionBytes, '\x01');
 	GameHub hub = MakeHub(Lobby::kMaxPlayers,
-		{{std::string(Question::kMaxTextBytes, '\x01'), {option, option, option, option}, 0}});
+		{{.text = std::string(Question::kMaxTextBytes, '\x01'), .options = {option, option, option, option}, .correctOption = 0}});
 
 	std::vector<Outgoing> messages;
 	for (std::size_t player = 0; player < Lobby::kMaxPlayers; ++player)
@@ -216,7 +216,7 @@ TEST_CASE("Nothing is left behind when everyone has gone", "[game-hub]")
 TEST_CASE("Unusable questions and settings are refused", "[game-hub]")
 {
 	CHECK_THAT(GameHub::Create({}, {}).error(), ContainsSubstring("no questions"));
-	CHECK_THAT(GameHub::Create({kQuestion, Question{"Broken?", {}, 0}}, {}).error(), ContainsSubstring("question 2"));
+	CHECK_THAT(GameHub::Create({kQuestion, Question{.text = "Broken?", .options = {}, .correctOption = 0}}, {}).error(), ContainsSubstring("question 2"));
 	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 1}).error(), ContainsSubstring("not 1"));
 	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 11}).error(), ContainsSubstring("not 11"));
 }

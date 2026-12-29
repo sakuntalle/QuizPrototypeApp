@@ -1,5 +1,7 @@
 #pragma once
 
+#include "protocol/Messages.h"
+
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -13,22 +15,23 @@ namespace quiz
 	// The command line of the server.
 	struct Options
 	{
-		static constexpr std::string_view kHelp =
-			"Usage: quiz_server [options]\n"
-			"\n"
-			"  --address <ip>             listen on this address (default: 127.0.0.1, this computer only)\n"
-			"  --port <number>            listen on this port, 0 for any free one (default: 2016)\n"
-			"  --database <file>          where the questions are kept (default: quiz.db)\n"
-			"  --import-questions <file>  add these questions if the database has none\n"
-			"  --web-client <folder>      also send this web client to browsers, on the same port\n"
-			"  --help                     show this text\n";
+		// The names of the options, for everything that mentions them.
+		static constexpr std::string_view kAddress = "--address";
+		static constexpr std::string_view kPort = "--port";
+		static constexpr std::string_view kDatabase = "--database";
+		static constexpr std::string_view kImportQuestions = "--import-questions";
+		static constexpr std::string_view kWebClient = "--web-client";
+		static constexpr std::string_view kHelp = "--help";
 
 		std::string address = "127.0.0.1";
-		std::uint16_t port = 2016;
+		std::uint16_t port = protocol::kDefaultPort;
 		std::filesystem::path database = "quiz.db";
 		std::optional<std::filesystem::path> importQuestions;
 		std::optional<std::filesystem::path> webClient;
 		bool help = false;
+
+		// Explains the options, for the person who runs the server.
+		[[nodiscard]] static std::string Help();
 
 		// Takes the arguments without the program name. Returns a message on an error.
 		[[nodiscard]] static std::expected<Options, std::string> Parse(std::span<const char* const> arguments);

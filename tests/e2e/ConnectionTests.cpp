@@ -1,6 +1,7 @@
 #include "FakeServer.h"
 #include "Player.h"
 
+#include "tests/MessageText.h"
 #include "tests/Printing.h"
 
 #include <QTcpServer>
@@ -12,6 +13,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <tuple>
 
 using namespace quiz::protocol;
 using namespace std::chrono_literals;
@@ -19,12 +21,16 @@ using namespace std::chrono_literals;
 // What players see when a server does unusual things, or they do.
 namespace
 {
-	const GameStarted kGame{{"Bogdan", "Corina"}, "What is 2 + 2?", {"three", "four", "five", "six"}};
+	const GameStarted kGame{
+		.opponents = {"Bogdan", "Corina"},
+		.question = "What is 2 + 2?",
+		.options = {"three", "four", "five", "six"},
+	};
 
 	class Client
 	{
 	protected:
-		QWebSocket& LogIn()
+		[[nodiscard]] QWebSocket& LogIn()
 		{
 			ana->ConnectTo(server.Address(), "Ana");
 			QWebSocket& socket = server.Accept();
@@ -34,7 +40,7 @@ namespace
 			return socket;
 		}
 
-		QWebSocket& StartGame()
+		[[nodiscard]] QWebSocket& StartGame()
 		{
 			QWebSocket& socket = LogIn();
 			FakeServer::Send(socket, kGame);
@@ -46,12 +52,12 @@ namespace
 		std::unique_ptr<Player> ana = OpenClient(ClientsToTest().first);
 	};
 
-	bool Closes(const QWebSocket& socket)
+	[[nodiscard]] bool Closes(const QWebSocket& socket)
 	{
 		return QTest::qWaitFor([&] { return socket.state() == QAbstractSocket::UnconnectedState; });
 	}
 
-	QString AddressOf(const QTcpServer& server)
+	[[nodiscard]] QString AddressOf(const QTcpServer& server)
 	{
 		return QString("127.0.0.1:%1").arg(server.serverPort());
 	}
@@ -78,7 +84,7 @@ TEST_CASE_METHOD(Client, "One answer is sent at a time")
 TEST_CASE_METHOD(Client, "The client shows who left and who is still there")
 {
 	QWebSocket& socket = StartGame();
-	FakeServer::Send(socket, OpponentLeft{"Bogdan"});
+	FakeServer::Send(socket, OpponentForfeit{"Bogdan"});
 	CHECK(ana->Shows("Bogdan left the game"));
 	CHECK(ana->Shows("Playing against Corina"));
 	CHECK(ana->CanClick("four"));
@@ -95,7 +101,7 @@ TEST_CASE_METHOD(Client, "Leaving closes the connection")
 TEST_CASE_METHOD(Client, "Nothing is left of the last game")
 {
 	QWebSocket& first = StartGame();
-	FakeServer::Send(first, OpponentLeft{"Bogdan"});
+	FakeServer::Send(first, OpponentForfeit{"Bogdan"});
 	CHECK(ana->Shows("Bogdan left the game"));
 	ana->Click("five");
 	CHECK(server.Receive() == ClientMessage{Answer{2}});
@@ -104,7 +110,7 @@ TEST_CASE_METHOD(Client, "Nothing is left of the last game")
 	ana->Click("Leave game");
 	CHECK(ana->Shows("Your name"));
 
-	StartGame();
+	std::ignore = StartGame();
 	CHECK(ana->Shows("Playing against Bogdan, Corina"));
 	CHECK_FALSE(ana->Shows("left the game", 0ms));
 	CHECK_FALSE(ana->Shows("That's wrong.", 0ms));
@@ -115,7 +121,7 @@ TEST_CASE_METHOD(Client, "Messages at the wrong time are ignored")
 {
 	QWebSocket& socket = LogIn();
 	FakeServer::Send(socket, AnswerChecked{true});
-	FakeServer::Send(socket, OpponentLeft{"Nobody"});
+	FakeServer::Send(socket, OpponentForfeit{"Nobody"});
 	FakeServer::Send(socket, LoggedIn{});
 	FakeServer::Send(socket, kGame);
 	CHECK(ana->Shows("What is 2 + 2?"));
@@ -142,7 +148,7 @@ TEST_CASE_METHOD(Client, "The name is checked before connecting")
 TEST_CASE_METHOD(Client, "Names may have any letters, and lose the spaces around them")
 {
 	ana->ConnectTo(server.Address(), QString::fromUtf8("  Ștefan 日本  "));
-	server.Accept();
+	std::ignore = server.Accept();
 	CHECK(server.Receive() == ClientMessage{Login{"Ștefan 日本"}});
 }
 
@@ -198,7 +204,7 @@ TEST_CASE_METHOD(Client, "The client gives up on a server that never answers the
 
 TEST_CASE_METHOD(Client, "The client leaves a server that sends garbage")
 {
-	for (const std::string& garbage : {std::string("garbage"), std::string(), std::string(R"({"type":"new_thing"})"), Serialize(ClientMessage{Answer{1}})})
+	for (const std::string& garbage : {std::string("garbage"), std::string(), MessageText("new_thing"), Serialize(ClientMessage{Answer{1}})})
 	{
 		CAPTURE(garbage);
 		QWebSocket& socket = LogIn();
@@ -233,7 +239,7 @@ TEST_CASE_METHOD(Client, "The client explains why the server refuses")
 	CHECK(ana->Shows("The server didn't accept this name."));
 	refuseWith(ErrorCode::UnsupportedVersion);
 	CHECK(ana->Shows("The server has a different version."));
-	refuseWith(ErrorCode::BadMessage);
+	refuseWith(ErrorCode::InvalidMessage);
 	CHECK(ana->Shows("Something went wrong."));
 }
 

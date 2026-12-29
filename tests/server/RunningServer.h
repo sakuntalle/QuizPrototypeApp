@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <thread>
 
-inline const quiz::Question kQuestion{"What is 2 + 2?", {"3", "4", "5", "6"}, 1};
+inline const quiz::Question kQuestion{.text = "What is 2 + 2?", .options = {"3", "4", "5", "6"}, .correctOption = 1};
 
 // A server on its own thread and a free port, until the end of the test.
 class RunningServer
@@ -48,7 +48,7 @@ public:
 	[[nodiscard]] std::uint16_t Port() const { return m_port; }
 
 private:
-	static quiz::GameServer::Settings OnAnyPort(quiz::GameServer::Settings settings)
+	[[nodiscard]] static quiz::GameServer::Settings OnAnyPort(quiz::GameServer::Settings settings)
 	{
 		settings.port = 0;
 		return settings;

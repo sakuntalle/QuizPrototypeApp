@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -17,14 +18,18 @@
 //                    <-----------   GameStarted, once enough players wait
 //   Answer           ----------->
 //                    <-----------   AnswerChecked
-//                    <-----------   OpponentLeft, if one disconnects
+//                    <-----------   OpponentForfeit, if one disconnects
 //                    <-----------   KeepAlive, at the login and regularly after it
 //
-// The server sends Error when it can't accept a message.
+// The server sends Error when it can't accept a message. The kType of a message is
+// its "type" in the JSON text, and Keys.h has the names of the fields.
 namespace quiz::protocol
 {
 	// Sent with Login. Raise it when a change breaks older clients.
 	inline constexpr int kVersion = 1;
+
+	// Where servers listen, unless they are told otherwise.
+	inline constexpr std::uint16_t kDefaultPort = 2016;
 
 	// Longer messages are rejected without being parsed.
 	inline constexpr std::size_t kMaxClientMessageBytes = 1024;
@@ -35,63 +40,77 @@ namespace quiz::protocol
 
 	struct Login
 	{
+		static constexpr std::string_view kType = "login";
+
 		std::string name;
 
-		bool operator==(const Login&) const = default;
+		[[nodiscard]] bool operator==(const Login&) const = default;
 	};
 
 	struct Answer
 	{
+		static constexpr std::string_view kType = "answer";
+
 		// Index of the chosen option, below kOptionCount.
 		std::size_t option = 0;
 
-		bool operator==(const Answer&) const = default;
+		[[nodiscard]] bool operator==(const Answer&) const = default;
 	};
 
 	struct LoggedIn
 	{
-		bool operator==(const LoggedIn&) const = default;
+		static constexpr std::string_view kType = "logged_in";
+
+		[[nodiscard]] bool operator==(const LoggedIn&) const = default;
 	};
 
 	// The correct option is deliberately not part of this message.
 	struct GameStarted
 	{
+		static constexpr std::string_view kType = "game_started";
+
 		std::vector<std::string> opponents;
 		std::string question;
 		std::array<std::string, kOptionCount> options;
 
-		bool operator==(const GameStarted&) const = default;
+		[[nodiscard]] bool operator==(const GameStarted&) const = default;
 	};
 
 	struct AnswerChecked
 	{
+		static constexpr std::string_view kType = "answer_checked";
+
 		bool correct = false;
 
-		bool operator==(const AnswerChecked&) const = default;
+		[[nodiscard]] bool operator==(const AnswerChecked&) const = default;
 	};
 
-	struct OpponentLeft
+	struct OpponentForfeit
 	{
+		static constexpr std::string_view kType = "opponent_forfeit";
+
 		std::string name;
 
-		bool operator==(const OpponentLeft&) const = default;
+		[[nodiscard]] bool operator==(const OpponentForfeit&) const = default;
 	};
 
 	// Says that the connection still works, for a client that hears nothing else.
 	// WebSocket has pings for this, but browsers don't tell pages about them.
 	struct KeepAlive
 	{
+		static constexpr std::string_view kType = "keep_alive";
+
 		// The next one is sent after this time. Above zero, up to kMaxKeepAlive.
 		std::chrono::milliseconds next = std::chrono::seconds(10);
 
-		bool operator==(const KeepAlive&) const = default;
+		[[nodiscard]] bool operator==(const KeepAlive&) const = default;
 	};
 
 	inline constexpr std::chrono::milliseconds kMaxKeepAlive = std::chrono::hours(1);
 
-	enum class ErrorCode
+	enum class ErrorCode : std::uint8_t
 	{
-		BadMessage,
+		InvalidMessage,
 		UnsupportedVersion,
 		BadName,
 		NotInGame
@@ -99,13 +118,18 @@ namespace quiz::protocol
 
 	struct Error
 	{
-		ErrorCode code = ErrorCode::BadMessage;
+		static constexpr std::string_view kType = "error";
 
-		bool operator==(const Error&) const = default;
+		ErrorCode code = ErrorCode::InvalidMessage;
+
+		[[nodiscard]] bool operator==(const Error&) const = default;
 	};
 
+	// The "code" of an Error in the JSON text.
+	[[nodiscard]] std::string_view ErrorName(ErrorCode code);
+
 	using ClientMessage = std::variant<Login, Answer>;
-	using ServerMessage = std::variant<LoggedIn, GameStarted, AnswerChecked, OpponentLeft, KeepAlive, Error>;
+	using ServerMessage = std::variant<LoggedIn, GameStarted, AnswerChecked, OpponentForfeit, KeepAlive, Error>;
 
 	[[nodiscard]] std::string Serialize(const ClientMessage& message);
 	[[nodiscard]] std::string Serialize(const ServerMessage& message);

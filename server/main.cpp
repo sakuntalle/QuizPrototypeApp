@@ -27,7 +27,7 @@ namespace
 {
 	constexpr std::chrono::seconds kShutdownTime(5);
 
-	std::expected<std::vector<quiz::Question>, std::string> LoadQuestions(const quiz::Options& options)
+	[[nodiscard]] std::expected<std::vector<quiz::Question>, std::string> LoadQuestions(const quiz::Options& options)
 	{
 		const auto store = quiz::SqliteQuestionStore::Open(options.database);
 		if (!store)
@@ -41,8 +41,8 @@ namespace
 		}
 		if (!options.importQuestions)
 		{
-			return std::unexpected(std::format("the database {} has no questions; add some with --import-questions",
-				options.database.string()));
+			return std::unexpected(std::format("the database {} has no questions; add some with {}",
+				options.database.string(), quiz::Options::kImportQuestions));
 		}
 
 		std::ifstream file(*options.importQuestions);
@@ -64,7 +64,7 @@ namespace
 	}
 
 	// Where to open the web client on this computer.
-	std::string WebAddress(const boost::asio::ip::address& address, std::uint16_t port)
+	[[nodiscard]] std::string WebAddress(const boost::asio::ip::address& address, std::uint16_t port)
 	{
 		if (address.is_unspecified() || address.is_loopback())
 		{
@@ -74,7 +74,7 @@ namespace
 			: std::format("http://{}:{}", address.to_string(), port);
 	}
 
-	std::expected<void, std::string> Run(const quiz::Options& options)
+	[[nodiscard]] std::expected<void, std::string> Run(const quiz::Options& options)
 	{
 		quiz::GameServer::Settings settings;
 		settings.port = options.port;
@@ -141,12 +141,12 @@ try
 	const auto options = quiz::Options::Parse(arguments.subspan(1));
 	if (!options)
 	{
-		std::println(stderr, "quiz_server: {}\n\n{}", options.error(), quiz::Options::kHelp);
+		std::println(stderr, "quiz_server: {}\n\n{}", options.error(), quiz::Options::Help());
 		return 2;
 	}
 	if (options->help)
 	{
-		std::print("{}", quiz::Options::kHelp);
+		std::print("{}", quiz::Options::Help());
 		return 0;
 	}
 	if (const auto result = Run(*options); !result)

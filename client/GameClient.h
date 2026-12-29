@@ -8,6 +8,8 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
+#include <expected>
+
 class QWebSocket;
 
 namespace quiz
@@ -42,30 +44,31 @@ namespace quiz
 		{
 			None,
 			Checking,
-			Right,
-			Wrong
+			Correct,
+			Incorrect
 		};
 		Q_ENUM(AnswerState)
 
 		explicit GameClient(QObject* parent = nullptr);
 
-		State state() const { return m_state; }
+		[[nodiscard]] State state() const { return m_state; }
 
 		// Why there is no connection, as a message for the player. Empty if
 		// nothing went wrong.
-		QString problem() const { return m_problem; }
+		[[nodiscard]] QString problem() const { return m_problem; }
 
-		QString question() const { return m_question; }
-		QStringList options() const { return m_options; }
+		[[nodiscard]] QString question() const { return m_question; }
+		[[nodiscard]] QStringList options() const { return m_options; }
 
 		// Those still in the game, and those who have left it.
-		QStringList opponents() const { return m_opponents; }
-		QStringList leftOpponents() const { return m_leftOpponents; }
+		[[nodiscard]] QStringList opponents() const { return m_opponents; }
+		[[nodiscard]] QStringList leftOpponents() const { return m_leftOpponents; }
 
-		AnswerState answerState() const { return m_answerState; }
+		[[nodiscard]] AnswerState answerState() const { return m_answerState; }
 		// The option answered last, or -1.
-		int chosenOption() const { return m_chosenOption; }
+		[[nodiscard]] int chosenOption() const { return m_chosenOption; }
 
+		// If this can't work, says why in problem, where the screens find it.
 		// The address is a host name or IP address, with a port if it isn't the
 		// usual one: "localhost", "192.168.1.5:2016", "[::1]:2016".
 		Q_INVOKABLE void connectToServer(const QString& address, const QString& name);
@@ -79,11 +82,28 @@ namespace quiz
 		void answerChanged();
 
 	private:
+		// Why a connection ended, or was never made.
+		enum class DisconnectReason
+		{
+			PlayerForfeit,
+			NoResponse,
+			CannotConnect,
+			ConnectionLost,
+			ServerStopped,
+			NotAQuizServer,
+			NameRefused,
+			DifferentVersion,
+			MessageRefused
+		};
+
+		// Returns what is wrong with the address or the name, for the player.
+		[[nodiscard]] std::expected<void, QString> startConnecting(const QString& address, const QString& name);
+
 		void handleText(const QString& text);
 		void handle(const protocol::LoggedIn& message);
 		void handle(const protocol::GameStarted& message);
 		void handle(const protocol::AnswerChecked& message);
-		void handle(const protocol::OpponentLeft& message);
+		void handle(const protocol::OpponentForfeit& message);
 		void handle(const protocol::KeepAlive& message);
 		void handle(const protocol::Error& message);
 
@@ -91,7 +111,9 @@ namespace quiz
 		void checkConnection();
 
 		void send(const protocol::ClientMessage& message);
-		void disconnectWith(const QString& problem);
+		void disconnectWith(DisconnectReason reason);
+		// For the player. Empty if they left themselves, as they know that.
+		[[nodiscard]] QString describe(DisconnectReason reason) const;
 
 		void setState(State state);
 		void setProblem(const QString& problem);

@@ -75,9 +75,9 @@ namespace quiz
 			while (query.Step())
 			{
 				questions.push_back({
-					query.GetText(0),
-					{query.GetText(1), query.GetText(2), query.GetText(3), query.GetText(4)},
-					static_cast<std::size_t>(query.GetInt(5)),
+					.text = query.GetText(0),
+					.options = {query.GetText(1), query.GetText(2), query.GetText(3), query.GetText(4)},
+					.correctOption = static_cast<std::size_t>(query.GetInt(5)),
 				});
 			}
 			return questions;
@@ -109,7 +109,7 @@ namespace quiz
 					insert.Bind(parameter++, option);
 				}
 				insert.Bind(parameter, static_cast<int>(question.correctOption));
-				insert.Step();
+				insert.Run();
 			}
 			insert.Reset();
 			transaction.Commit();

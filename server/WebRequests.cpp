@@ -37,7 +37,7 @@ namespace quiz
 			}
 		}
 
-		Response MakeResponse(const WebRequest& request, const WebFiles& files)
+		[[nodiscard]] Response MakeResponse(const WebRequest& request, const WebFiles& files)
 		{
 			Response response;
 			response.version(request.version());

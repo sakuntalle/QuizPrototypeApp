@@ -13,7 +13,7 @@ namespace quiz
 {
 	namespace
 	{
-		std::optional<std::size_t> ToNumber(std::string_view text)
+		[[nodiscard]] std::optional<std::size_t> ToNumber(std::string_view text)
 		{
 			std::size_t number = 0;
 			const char* const end = text.data() + text.size();
@@ -21,7 +21,7 @@ namespace quiz
 			return error == std::errc{} && parsed == end ? std::optional(number) : std::nullopt;
 		}
 
-		std::expected<Question, std::string> ReadQuestion(std::string_view line)
+		[[nodiscard]] std::expected<Question, std::string> ReadQuestion(std::string_view line)
 		{
 			std::vector<std::string> fields;
 			for (const auto field : std::views::split(line, ','))

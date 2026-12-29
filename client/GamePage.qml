@@ -7,8 +7,8 @@ Item {
 
     required property GameClient client
 
-    readonly property bool answered: client.answerState === GameClient.AnswerState.Right
-        || client.answerState === GameClient.AnswerState.Wrong
+    readonly property bool answered: client.answerState === GameClient.AnswerState.Correct
+        || client.answerState === GameClient.AnswerState.Incorrect
 
     // Scrolls when a long question doesn't fit in a small window.
     Flickable {
@@ -71,7 +71,7 @@ Item {
                         text: modelData
                         answerState: index === root.client.chosenOption ? root.client.answerState : GameClient.AnswerState.None
                         enabled: root.client.answerState !== GameClient.AnswerState.Checking
-                            && root.client.answerState !== GameClient.AnswerState.Right
+                            && root.client.answerState !== GameClient.AnswerState.Correct
                         onClicked: root.client.answer(index)
                     }
                 }
@@ -83,8 +83,8 @@ Item {
                 QuizText {
                     Layout.fillWidth: true
                     text: !root.answered ? ""
-                        : root.client.answerState === GameClient.AnswerState.Right ? qsTr("That's right!") : qsTr("That's wrong.")
-                    color: root.client.answerState === GameClient.AnswerState.Right ? Theme.right : Theme.wrong
+                        : root.client.answerState === GameClient.AnswerState.Correct ? qsTr("That's right!") : qsTr("That's wrong.")
+                    color: root.client.answerState === GameClient.AnswerState.Correct ? Theme.right : Theme.wrong
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
                 }

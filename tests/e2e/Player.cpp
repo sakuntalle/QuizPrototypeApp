@@ -9,7 +9,7 @@
 
 namespace
 {
-	ClientKind KindOf(const QString& name)
+	[[nodiscard]] ClientKind KindOf(const QString& name)
 	{
 		if (name == "desktop")
 		{

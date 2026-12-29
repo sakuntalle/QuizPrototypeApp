@@ -18,8 +18,8 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace
 {
-	const Question kFirst{"What is 2 + 2?", {"3", "4", "5", "6"}, 1};
-	const Question kSecond{"Quotes ' \" and | and , and ăîșț?", {"a", "b", "c", "d"}, 3};
+	const Question kFirst{.text = "What is 2 + 2?", .options = {"3", "4", "5", "6"}, .correctOption = 1};
+	const Question kSecond{.text = "Quotes ' \" and | and , and ăîșț?", .options = {"a", "b", "c", "d"}, .correctOption = 3};
 
 	class SqliteQuestionStoreTest
 	{
@@ -35,7 +35,7 @@ namespace
 			std::filesystem::remove_all(m_folder, ignored);
 		}
 
-		std::unique_ptr<SqliteQuestionStore> Open() const
+		[[nodiscard]] std::unique_ptr<SqliteQuestionStore> Open() const
 		{
 			return SqliteQuestionStore::Open(m_path).value();
 		}
@@ -67,7 +67,7 @@ TEST_CASE_METHOD(SqliteQuestionStoreTest, "Questions are still there after reope
 TEST_CASE_METHOD(SqliteQuestionStoreTest, "Either all questions are added or none", "[question-store]")
 {
 	const auto store = Open();
-	CHECK_THAT(store->Add(std::vector{kFirst, Question{"Broken?", {}, 0}}).error(), ContainsSubstring("Broken?"));
+	CHECK_THAT(store->Add(std::vector{kFirst, Question{.text = "Broken?", .options = {}, .correctOption = 0}}).error(), ContainsSubstring("Broken?"));
 	CHECK(store->Load().value().empty());
 	CHECK(store->Add(std::vector{kFirst}));
 	CHECK(store->Load().value().size() == 1);

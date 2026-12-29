@@ -33,7 +33,11 @@ namespace quiz
 		m_stream.next_layer().set_option(tcp::no_delay(true), ignored);
 		m_stream.next_layer().set_option(asio::socket_base::send_buffer_size(kSendBufferBytes), ignored);
 
-		m_stream.set_option(websocket::stream_base::timeout{timeouts.handshake, timeouts.idle, true});
+		m_stream.set_option(websocket::stream_base::timeout{
+			.handshake_timeout = timeouts.handshake,
+			.idle_timeout = timeouts.idle,
+			.keep_alive_pings = true,
+		});
 		m_stream.read_message_max(protocol::kMaxClientMessageBytes);
 	}
 

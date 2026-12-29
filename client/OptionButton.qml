@@ -8,9 +8,9 @@ Button {
 
     property int answerState: GameClient.AnswerState.None
 
-    readonly property bool isRight: answerState === GameClient.AnswerState.Right
-    readonly property bool isWrong: answerState === GameClient.AnswerState.Wrong
-    readonly property color markColor: isRight ? Theme.right : isWrong ? Theme.wrong : Theme.accent
+    readonly property bool isCorrect: answerState === GameClient.AnswerState.Correct
+    readonly property bool isIncorrect: answerState === GameClient.AnswerState.Incorrect
+    readonly property color markColor: isCorrect ? Theme.right : isIncorrect ? Theme.wrong : Theme.accent
 
     implicitHeight: Math.max(56, implicitContentHeight + topPadding + bottomPadding)
     padding: 14
@@ -28,8 +28,8 @@ Button {
         }
         // Not only a colour, for players who can't tell red from green.
         Text {
-            visible: button.isRight || button.isWrong
-            text: button.isRight ? "✓" : "✗"
+            visible: button.isCorrect || button.isIncorrect
+            text: button.isCorrect ? "✓" : "✗"
             font.pixelSize: 18
             font.weight: Font.Bold
             color: button.markColor
@@ -38,8 +38,8 @@ Button {
 
     background: Rectangle {
         radius: Theme.radius
-        color: button.isRight ? Theme.rightSurface
-            : button.isWrong ? Theme.wrongSurface
+        color: button.isCorrect ? Theme.rightSurface
+            : button.isIncorrect ? Theme.wrongSurface
             : button.enabled && (button.hovered || button.down) ? Theme.hovered
             : Theme.surface
         border.width: button.visualFocus || button.answerState !== GameClient.AnswerState.None ? 2 : 1

@@ -1,10 +1,11 @@
 #include "client/GameClient.h"
 
+#include "protocol/StringRange.h"
+
 #include <QUrl>
 #include <QWebSocket>
 
 #include <chrono>
-#include <optional>
 #include <string>
 #include <variant>
 
@@ -12,28 +13,42 @@ namespace quiz
 {
 	namespace
 	{
-		constexpr int kDefaultPort = 2016;
-
 		// To connect and log in.
 		constexpr std::chrono::seconds kConnectTimeout(10);
 
-		std::optional<QUrl> ToUrl(const QString& address)
+		// These return a message for the player if the text can't be used.
+
+		[[nodiscard]] std::expected<protocol::Login, QString> ToLogin(const QString& name)
+		{
+			const QByteArray trimmed = name.trimmed().toUtf8();
+			if (trimmed.isEmpty())
+			{
+				return std::unexpected(GameClient::tr("Please enter your name."));
+			}
+			if (static_cast<std::size_t>(trimmed.size()) > protocol::kMaxNameBytes)
+			{
+				return std::unexpected(GameClient::tr("This name is too long."));
+			}
+			return protocol::Login{.name = trimmed.toStdString()};
+		}
+
+		[[nodiscard]] std::expected<QUrl, QString> ToUrl(const QString& address)
 		{
 			QUrl url("ws://" + address, QUrl::StrictMode);
 			const bool onlyHostAndPort = url.path().isEmpty() && url.userInfo().isEmpty() && !url.hasQuery() && !url.hasFragment();
 			if (!url.isValid() || url.host().isEmpty() || !onlyHostAndPort)
 			{
-				return std::nullopt;
+				return std::unexpected(GameClient::tr(
+					"The server address doesn't look right. Try something like localhost or 192.168.1.5:2016."));
 			}
-			url.setPort(url.port(kDefaultPort));
+			url.setPort(url.port(protocol::kDefaultPort));
 			return url;
 		}
 
-		template <typename Strings>
-		QStringList ToStringList(const Strings& strings)
+		[[nodiscard]] QStringList ToStringList(const StringRange auto& strings)
 		{
 			QStringList list;
-			list.reserve(static_cast<qsizetype>(strings.size()));
+			list.reserve(static_cast<qsizetype>(std::ranges::size(strings)));
 			for (const std::string& text : strings)
 			{
 				list.append(QString::fromStdString(text));
@@ -46,10 +61,7 @@ namespace quiz
 		: QObject(parent)
 	{
 		m_connectTimer.setSingleShot(true);
-		connect(&m_connectTimer, &QTimer::timeout, this, [this]
-		{
-			disconnectWith(tr("The server at %1 didn't respond.").arg(m_address));
-		});
+		connect(&m_connectTimer, &QTimer::timeout, this, [this] { disconnectWith(DisconnectReason::NoResponse); });
 		connect(&m_silenceTimer, &QTimer::timeout, this, &GameClient::checkConnection);
 	}
 
@@ -59,54 +71,56 @@ namespace quiz
 		{
 			return;
 		}
-		const QByteArray trimmedName = name.trimmed().toUtf8();
-		if (trimmedName.isEmpty())
+		if (const auto started = startConnecting(address, name); !started)
 		{
-			setProblem(tr("Please enter your name."));
-			return;
+			setProblem(started.error());
 		}
-		if (static_cast<std::size_t>(trimmedName.size()) > protocol::kMaxNameBytes)
+	}
+
+	std::expected<void, QString> GameClient::startConnecting(const QString& address, const QString& name)
+	{
+		const auto login = ToLogin(name);
+		if (!login)
 		{
-			setProblem(tr("This name is too long."));
-			return;
+			return std::unexpected(login.error());
 		}
-		m_address = address.trimmed();
-		const std::optional<QUrl> url = ToUrl(m_address);
+		const auto url = ToUrl(address.trimmed());
 		if (!url)
 		{
-			setProblem(tr("The server address doesn't look right. Try something like localhost or 192.168.1.5:2016."));
-			return;
+			return std::unexpected(url.error());
 		}
 
+		m_address = address.trimmed();
 		setProblem({});
 		setState(State::Connecting);
 		m_connectTimer.start(kConnectTimeout);
 
 		m_socket = new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
 		m_socket->setMaxAllowedIncomingMessageSize(protocol::kMaxServerMessageBytes);
-		connect(m_socket, &QWebSocket::connected, this, [this, login = protocol::Login{trimmedName.toStdString()}] { send(login); });
+		connect(m_socket, &QWebSocket::connected, this, [this, login = *login] { send(login); });
 		connect(m_socket, &QWebSocket::textMessageReceived, this, &GameClient::handleText);
 		connect(m_socket, &QWebSocket::binaryMessageReceived, this, [this] { handleText({}); });
 		connect(m_socket, &QWebSocket::errorOccurred, this, &GameClient::handleLostConnection);
 		connect(m_socket, &QWebSocket::disconnected, this, &GameClient::handleLostConnection);
 		m_socket->open(*url);
+		return {};
 	}
 
 	void GameClient::answer(int option)
 	{
 		const bool canAnswer = m_state == State::Playing
 			&& m_answerState != AnswerState::Checking
-			&& m_answerState != AnswerState::Right;
+			&& m_answerState != AnswerState::Correct;
 		if (canAnswer && option >= 0 && option < m_options.size())
 		{
 			setAnswer(AnswerState::Checking, option);
-			send(protocol::Answer{static_cast<std::size_t>(option)});
+			send(protocol::Answer{.option = static_cast<std::size_t>(option)});
 		}
 	}
 
 	void GameClient::leave()
 	{
-		disconnectWith({});
+		disconnectWith(DisconnectReason::PlayerForfeit);
 	}
 
 	void GameClient::handleText(const QString& text)
@@ -116,13 +130,13 @@ namespace quiz
 		if (utf8.size() > protocol::kMaxServerMessageBytes)
 		{
 			// Only happens in browsers. Elsewhere, the socket sees to it.
-			disconnectWith(tr("The connection to the server was lost."));
+			disconnectWith(DisconnectReason::ConnectionLost);
 			return;
 		}
 		const auto message = protocol::ParseServerMessage(utf8);
 		if (!message)
 		{
-			disconnectWith(tr("The server at %1 isn't a quiz server, or has a different version.").arg(m_address));
+			disconnectWith(DisconnectReason::NotAQuizServer);
 			return;
 		}
 		std::visit([this](const auto& known) { handle(known); }, *message);
@@ -157,11 +171,11 @@ namespace quiz
 	{
 		if (m_answerState == AnswerState::Checking)
 		{
-			setAnswer(message.correct ? AnswerState::Right : AnswerState::Wrong, m_chosenOption);
+			setAnswer(message.correct ? AnswerState::Correct : AnswerState::Incorrect, m_chosenOption);
 		}
 	}
 
-	void GameClient::handle(const protocol::OpponentLeft& message)
+	void GameClient::handle(const protocol::OpponentForfeit& message)
 	{
 		const QString name = QString::fromStdString(message.name);
 		if (m_opponents.removeOne(name))
@@ -186,14 +200,14 @@ namespace quiz
 		switch (message.code)
 		{
 			case protocol::ErrorCode::BadName:
-				disconnectWith(tr("The server didn't accept this name."));
+				disconnectWith(DisconnectReason::NameRefused);
 				break;
 			case protocol::ErrorCode::UnsupportedVersion:
-				disconnectWith(tr("The server has a different version. Please update the game."));
+				disconnectWith(DisconnectReason::DifferentVersion);
 				break;
-			case protocol::ErrorCode::BadMessage:
+			case protocol::ErrorCode::InvalidMessage:
 			case protocol::ErrorCode::NotInGame:
-				disconnectWith(tr("Something went wrong. Please connect again."));
+				disconnectWith(DisconnectReason::MessageRefused);
 				break;
 		}
 	}
@@ -202,15 +216,15 @@ namespace quiz
 	{
 		if (m_state == State::Connecting)
 		{
-			disconnectWith(tr("Can't connect to a quiz server at %1.").arg(m_address));
+			disconnectWith(DisconnectReason::CannotConnect);
 		}
 		else if (m_socket->closeCode() == QWebSocketProtocol::CloseCodeGoingAway)
 		{
-			disconnectWith(tr("The server was shut down."));
+			disconnectWith(DisconnectReason::ServerStopped);
 		}
 		else
 		{
-			disconnectWith(tr("The connection to the server was lost."));
+			disconnectWith(DisconnectReason::ConnectionLost);
 		}
 	}
 
@@ -229,7 +243,7 @@ namespace quiz
 		m_socket->sendTextMessage(QString::fromStdString(protocol::Serialize(message)));
 	}
 
-	void GameClient::disconnectWith(const QString& problem)
+	void GameClient::disconnectWith(DisconnectReason reason)
 	{
 		m_connectTimer.stop();
 		m_silenceTimer.stop();
@@ -249,8 +263,34 @@ namespace quiz
 			m_socket->deleteLater();
 			m_socket = nullptr;
 		}
-		setProblem(problem);
+		setProblem(describe(reason));
 		setState(State::Disconnected);
+	}
+
+	QString GameClient::describe(DisconnectReason reason) const
+	{
+		switch (reason)
+		{
+			case DisconnectReason::PlayerForfeit:
+				return {};
+			case DisconnectReason::NoResponse:
+				return tr("The server at %1 didn't respond.").arg(m_address);
+			case DisconnectReason::CannotConnect:
+				return tr("Can't connect to a quiz server at %1.").arg(m_address);
+			case DisconnectReason::ConnectionLost:
+				return tr("The connection to the server was lost.");
+			case DisconnectReason::ServerStopped:
+				return tr("The server was shut down.");
+			case DisconnectReason::NotAQuizServer:
+				return tr("The server at %1 isn't a quiz server, or has a different version.").arg(m_address);
+			case DisconnectReason::NameRefused:
+				return tr("The server didn't accept this name.");
+			case DisconnectReason::DifferentVersion:
+				return tr("The server has a different version. Please update the game.");
+			case DisconnectReason::MessageRefused:
+				return tr("Something went wrong. Please connect again.");
+		}
+		return {};
 	}
 
 	void GameClient::setState(State state)

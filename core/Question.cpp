@@ -7,9 +7,13 @@ namespace quiz
 	namespace
 	{
 		// Clients would reject text that is not UTF-8, and lose their connection.
-		bool SurvivesTheTrip(const Question& question)
+		[[nodiscard]] bool SurvivesTheTrip(const Question& question)
 		{
-			const protocol::ServerMessage message = protocol::GameStarted{{}, question.text, question.options};
+			const protocol::ServerMessage message = protocol::GameStarted{
+				.opponents = {},
+				.question = question.text,
+				.options = question.options,
+			};
 			return protocol::ParseServerMessage(protocol::Serialize(message)) == message;
 		}
 	}

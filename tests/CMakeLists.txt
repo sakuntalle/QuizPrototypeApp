@@ -6,6 +6,7 @@ if(QUIZ_WEB_CLIENT)
 endif()
 
 quiz_add_test(ProtocolTests
+    MessageText.h
     Printing.h
     protocol/BadInputTests.cpp
     protocol/MessagesTests.cpp

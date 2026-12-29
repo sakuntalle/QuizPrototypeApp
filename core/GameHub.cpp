@@ -40,9 +40,9 @@ namespace quiz
 	GameHub::JoinResult GameHub::Join(std::string name)
 	{
 		const PlayerId player{m_nextPlayer++};
-		m_players.emplace(player, Player{std::move(name), std::nullopt});
+		m_players.emplace(player, Player{.name = std::move(name), .lobby = std::nullopt});
 
-		JoinResult result{player, {{player, protocol::LoggedIn{}}}};
+		JoinResult result{.player = player, .messages = {{.to = player, .message = protocol::LoggedIn{}}}};
 		if (std::optional<std::vector<PlayerId>> group = m_matchmaker.Add(player))
 		{
 			StartGame(std::move(*group), result.messages);
@@ -55,10 +55,10 @@ namespace quiz
 		const auto found = m_players.find(player);
 		if (found == m_players.end() || !found->second.lobby)
 		{
-			return {{player, protocol::Error{protocol::ErrorCode::NotInGame}}};
+			return {{.to = player, .message = protocol::Error{.code = protocol::ErrorCode::NotInGame}}};
 		}
 		const Lobby& lobby = m_lobbies.at(*found->second.lobby);
-		return {{player, protocol::AnswerChecked{lobby.IsCorrect(option)}}};
+		return {{.to = player, .message = protocol::AnswerChecked{.correct = lobby.IsCorrect(option)}}};
 	}
 
 	std::vector<Outgoing> GameHub::Leave(PlayerId player)
@@ -78,7 +78,7 @@ namespace quiz
 			lobby.Remove(player);
 			for (const PlayerId other : lobby.Players())
 			{
-				messages.push_back({other, protocol::OpponentLeft{left.mapped().name}});
+				messages.push_back({.to = other, .message = protocol::OpponentForfeit{.name = left.mapped().name}});
 			}
 			if (lobby.Players().empty())
 			{
@@ -97,7 +97,11 @@ namespace quiz
 		{
 			m_players.at(player).lobby = lobbyId;
 
-			protocol::GameStarted game{{}, lobby.CurrentQuestion().text, lobby.CurrentQuestion().options};
+			protocol::GameStarted game{
+				.opponents = {},
+				.question = lobby.CurrentQuestion().text,
+				.options = lobby.CurrentQuestion().options,
+			};
 			for (const PlayerId other : lobby.Players())
 			{
 				if (other != player)
@@ -105,7 +109,7 @@ namespace quiz
 					game.opponents.push_back(m_players.at(other).name);
 				}
 			}
-			messages.push_back({player, std::move(game)});
+			messages.push_back({.to = player, .message = std::move(game)});
 		}
 	}
 

@@ -76,7 +76,7 @@ namespace
 			http::write(m_socket, request);
 		}
 
-		Response Receive(http::verb method = http::verb::get)
+		[[nodiscard]] Response Receive(http::verb method = http::verb::get)
 		{
 			http::response_parser<http::string_body> parser;
 			parser.body_limit(2 * kLargeFile.size());
@@ -85,14 +85,14 @@ namespace
 			return parser.release();
 		}
 
-		Response Get(const std::string& target, http::verb method = http::verb::get)
+		[[nodiscard]] Response Get(const std::string& target, http::verb method = http::verb::get)
 		{
 			Send({method, target, 11});
 			return Receive(method);
 		}
 
 		// Waits for the server to close the connection.
-		bool IsClosed()
+		[[nodiscard]] bool IsClosed()
 		{
 			char byte = 0;
 			boost::system::error_code error;
@@ -135,7 +135,7 @@ TEST_CASE_METHOD(WebClientTest, "The web client shares the port with the game", 
 	CHECK(browser.Get("/").result() == http::status::ok);
 	TestClient ana(server.Port(), "Ana");
 	TestClient bogdan(server.Port(), "Bogdan");
-	CHECK(ana.Receive() == (quiz::protocol::ServerMessage{quiz::protocol::GameStarted{{"Bogdan"}, kQuestion.text, kQuestion.options}}));
+	CHECK(ana.Receive() == (quiz::protocol::ServerMessage{quiz::protocol::GameStarted{.opponents = {"Bogdan"}, .question = kQuestion.text, .options = kQuestion.options}}));
 	CHECK(browser.Get("/").result() == http::status::ok);
 }
 

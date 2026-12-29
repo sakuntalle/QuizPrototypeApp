@@ -43,7 +43,8 @@ namespace quiz
 	};
 
 	// A prepared statement. Bind the parameters (numbered from 1), then call
-	// Step() until it returns false; call Reset() to run it again.
+	// Step() until it returns false, or Run() if it returns no rows. Call Reset()
+	// to use it again.
 	class SqliteStatement
 	{
 	public:
@@ -53,7 +54,8 @@ namespace quiz
 		void Bind(int parameter, int value);
 
 		// Returns true when a row is available, false when there are no more.
-		bool Step();
+		[[nodiscard]] bool Step();
+		void Run();
 		void Reset();
 
 		// Values of the current row, with columns numbered from 0.

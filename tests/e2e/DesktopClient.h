@@ -18,8 +18,8 @@ public:
 	void TypeAtOnce(const QString& text) override;
 	void PressEnter() override;
 	void Click(const QString& button) override;
-	bool Shows(const QString& text, std::chrono::milliseconds patience) override;
-	bool CanClick(const QString& button) override;
+	[[nodiscard]] bool Shows(const QString& text, std::chrono::milliseconds patience) override;
+	[[nodiscard]] bool CanClick(const QString& button) override;
 	void CloseWindow() override;
 	void Screenshot(const QString& name) override;
 

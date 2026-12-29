@@ -6,6 +6,7 @@
 #include <QTest>
 
 #include <stdexcept>
+#include <tuple>
 
 bool WebClient::IsAvailable()
 {
@@ -19,7 +20,7 @@ WebClient::WebClient(const QString& pageServer)
 	m_browser.setProcessEnvironment(environment);
 	m_browser.setProcessChannelMode(QProcess::ForwardedErrorChannel);
 	m_browser.start(QUIZ_NODE, {QUIZ_WEB_PLAYER, QUIZ_PLAYWRIGHT_DIR "/package", QUIZ_WEB_CLIENT, qEnvironmentVariable("QUIZ_BROWSER", "chromium")});
-	Ask("open", {{"pageServer", pageServer}}, std::chrono::seconds(60));
+	std::ignore = Ask("open", {{"pageServer", pageServer}}, std::chrono::seconds(60));
 }
 
 WebClient::~WebClient()
@@ -35,22 +36,22 @@ WebClient::~WebClient()
 
 void WebClient::Type(const QString& label, const QString& text)
 {
-	Ask("type", {{"label", label}, {"text", text}});
+	std::ignore = Ask("type", {{"label", label}, {"text", text}});
 }
 
 void WebClient::TypeAtOnce(const QString& text)
 {
-	Ask("typeAtOnce", {{"text", text}});
+	std::ignore = Ask("typeAtOnce", {{"text", text}});
 }
 
 void WebClient::PressEnter()
 {
-	Ask("pressEnter");
+	std::ignore = Ask("pressEnter");
 }
 
 void WebClient::Click(const QString& button)
 {
-	Ask("click", {{"button", button}});
+	std::ignore = Ask("click", {{"button", button}});
 }
 
 bool WebClient::Shows(const QString& text, std::chrono::milliseconds patience)
@@ -65,7 +66,7 @@ bool WebClient::CanClick(const QString& button)
 
 void WebClient::CloseWindow()
 {
-	Ask("close");
+	std::ignore = Ask("close");
 }
 
 void WebClient::Screenshot(const QString& name)
@@ -73,7 +74,7 @@ void WebClient::Screenshot(const QString& name)
 	const QString folder = qEnvironmentVariable("QUIZ_SCREENSHOTS");
 	if (!folder.isEmpty())
 	{
-		Ask("screenshot", {{"path", QDir(folder).filePath(name + "-web.png")}});
+		std::ignore = Ask("screenshot", {{"path", QDir(folder).filePath(name + "-web.png")}});
 	}
 }
 

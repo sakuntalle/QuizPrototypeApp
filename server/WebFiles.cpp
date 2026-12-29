@@ -1,5 +1,7 @@
 #include "server/WebFiles.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <format>
 #include <fstream>
@@ -12,26 +14,19 @@ namespace quiz
 	{
 		constexpr std::string_view kFirstPage = "index.html";
 
-		std::string_view ContentType(const std::filesystem::path& file)
+		constexpr std::string_view kOtherContentType = "application/octet-stream";
+		constexpr std::array<std::pair<std::string_view, std::string_view>, 4> kContentTypes{{
+			{".html", "text/html; charset=utf-8"},
+			{".js", "text/javascript"},
+			{".wasm", "application/wasm"},
+			{".svg", "image/svg+xml"},
+		}};
+
+		[[nodiscard]] std::string_view ContentType(const std::filesystem::path& file)
 		{
-			const std::filesystem::path extension = file.extension();
-			if (extension == ".html")
-			{
-				return "text/html; charset=utf-8";
-			}
-			if (extension == ".js")
-			{
-				return "text/javascript";
-			}
-			if (extension == ".wasm")
-			{
-				return "application/wasm";
-			}
-			if (extension == ".svg")
-			{
-				return "image/svg+xml";
-			}
-			return "application/octet-stream";
+			const std::string extension = file.extension().string();
+			const auto found = std::ranges::find(kContentTypes, extension, &std::pair<std::string_view, std::string_view>::first);
+			return found != kContentTypes.end() ? found->second : kOtherContentType;
 		}
 	}
 
@@ -60,7 +55,11 @@ namespace quiz
 			}
 			std::string tag = std::format("\"{:x}-{:x}\"", contents.size(), std::hash<std::string>()(contents));
 			files.m_files.emplace(entry->path().filename().string(),
-				File{std::string(ContentType(entry->path())), std::move(contents), std::move(tag)});
+				File{
+					.contentType = std::string(ContentType(entry->path())),
+					.contents = std::move(contents),
+					.tag = std::move(tag),
+				});
 		}
 		if (error)
 		{

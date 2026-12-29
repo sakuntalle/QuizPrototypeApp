@@ -149,7 +149,7 @@ namespace quiz
 
 	asio::awaitable<void> GameServer::KeepPlayersInformed()
 	{
-		const std::string text = protocol::Serialize(protocol::ServerMessage{protocol::KeepAlive{m_settings.keepAlive}});
+		const std::string text = protocol::Serialize(protocol::ServerMessage{protocol::KeepAlive{.next = m_settings.keepAlive}});
 		for (;;)
 		{
 			m_keepAliveTimer.expires_after(m_settings.keepAlive);
@@ -176,14 +176,14 @@ namespace quiz
 		{
 			if (player)
 			{
-				Reject(session, protocol::ErrorCode::BadMessage);
+				Reject(session, protocol::ErrorCode::InvalidMessage);
 				return;
 			}
 			const GameHub::JoinResult joined = m_hub.Join(login->name);
 			player = joined.player;
 			m_players.emplace(joined.player, &session);
 			// First, so that the player notices a lost connection from the start.
-			session.Send(protocol::Serialize(protocol::ServerMessage{protocol::KeepAlive{m_settings.keepAlive}}));
+			session.Send(protocol::Serialize(protocol::ServerMessage{protocol::KeepAlive{.next = m_settings.keepAlive}}));
 			Deliver(joined.messages);
 		}
 		else if (const auto* answer = std::get_if<protocol::Answer>(&*message))
@@ -199,9 +199,9 @@ namespace quiz
 
 	void GameServer::Reject(Session& session, protocol::ErrorCode code)
 	{
-		session.Send(protocol::Serialize(protocol::ServerMessage{protocol::Error{code}}));
+		session.Send(protocol::Serialize(protocol::ServerMessage{protocol::Error{.code = code}}));
 		// The player can fix the other errors, such as a name that is too long.
-		if (code == protocol::ErrorCode::BadMessage || code == protocol::ErrorCode::UnsupportedVersion)
+		if (code == protocol::ErrorCode::InvalidMessage || code == protocol::ErrorCode::UnsupportedVersion)
 		{
 			session.Close(Session::CloseCode::policy_error, "message not accepted");
 		}

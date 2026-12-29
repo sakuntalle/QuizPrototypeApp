@@ -1,4 +1,5 @@
 #include "protocol/Messages.h"
+#include "tests/MessageText.h"
 #include "tests/Printing.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -12,7 +13,7 @@ using namespace quiz::protocol;
 
 namespace
 {
-	std::string LoginText(const std::string& name)
+	[[nodiscard]] std::string LoginText(const std::string& name)
 	{
 		return Serialize(ClientMessage{Login{name}});
 	}
@@ -29,51 +30,51 @@ TEST_CASE("Text that is not a message is rejected", "[bad-input]")
 		"[]",
 		"42",
 		"{}",
-		R"({"type":7})",
-		R"({"type":"unknown"})",
-		R"({"type":"answer"})",
-		R"({"type":"answer","option":-1})",
-		R"({"type":"answer","option":4})",
-		R"({"type":"answer","option":1.5})",
-		R"({"type":"answer","option":"1"})",
-		R"({"type":"answer","option":99999999999999999999})",
-		R"({"type":"answer","option":1} trailing)",
-		R"({"type":"game_started"})",
-		R"({"type":"game_started","opponents":[],"question":"?","options":["1","2","3"]})",
-		R"({"type":"game_started","opponents":[],"question":"?","options":["1","2","3",4]})",
-		R"({"type":"game_started","opponents":"Ana","question":"?","options":["1","2","3","4"]})",
-		R"({"type":"answer_checked","correct":"yes"})",
-		R"({"type":"opponent_left"})",
-		R"({"type":"keep_alive"})",
-		R"({"type":"keep_alive","next_ms":0})",
-		R"({"type":"keep_alive","next_ms":-1})",
-		R"({"type":"keep_alive","next_ms":3600001})",
-		R"({"type":"keep_alive","next_ms":"1"})",
-		R"({"type":"error"})",
-		R"({"type":"error","code":"unknown"})",
-		"{\"type\":\"opponent_left\",\"name\":\"\xff\xfe\"}",
+		JsonText({{keys::kType, "7"}}),
+		MessageText("unknown"),
+		MessageText(Answer::kType),
+		MessageText(Answer::kType, {{keys::kOption, "-1"}}),
+		MessageText(Answer::kType, {{keys::kOption, "4"}}),
+		MessageText(Answer::kType, {{keys::kOption, "1.5"}}),
+		MessageText(Answer::kType, {{keys::kOption, Quoted("1")}}),
+		MessageText(Answer::kType, {{keys::kOption, "99999999999999999999"}}),
+		MessageText(Answer::kType, {{keys::kOption, "1"}}) + " trailing",
+		MessageText(GameStarted::kType),
+		MessageText(GameStarted::kType, {{keys::kOpponents, "[]"}, {keys::kQuestion, Quoted("?")}, {keys::kOptions, R"(["1","2","3"])"}}),
+		MessageText(GameStarted::kType, {{keys::kOpponents, "[]"}, {keys::kQuestion, Quoted("?")}, {keys::kOptions, R"(["1","2","3",4])"}}),
+		MessageText(GameStarted::kType, {{keys::kOpponents, Quoted("Ana")}, {keys::kQuestion, Quoted("?")}, {keys::kOptions, R"(["1","2","3","4"])"}}),
+		MessageText(AnswerChecked::kType, {{keys::kCorrect, Quoted("yes")}}),
+		MessageText(OpponentForfeit::kType),
+		MessageText(KeepAlive::kType),
+		MessageText(KeepAlive::kType, {{keys::kNextMs, "0"}}),
+		MessageText(KeepAlive::kType, {{keys::kNextMs, "-1"}}),
+		MessageText(KeepAlive::kType, {{keys::kNextMs, std::to_string(kMaxKeepAlive.count() + 1)}}),
+		MessageText(KeepAlive::kType, {{keys::kNextMs, Quoted("1")}}),
+		MessageText(Error::kType),
+		MessageText(Error::kType, {{keys::kCode, Quoted("unknown")}}),
+		MessageText(OpponentForfeit::kType, {{keys::kName, Quoted("\xff\xfe")}}),
 		std::string("\0\0\0\0", 4),
 	})
 	{
 		CAPTURE(text);
-		CHECK(ParseClientMessage(text) == std::unexpected(ErrorCode::BadMessage));
-		CHECK(ParseServerMessage(text) == std::unexpected(ErrorCode::BadMessage));
+		CHECK(ParseClientMessage(text) == std::unexpected(ErrorCode::InvalidMessage));
+		CHECK(ParseServerMessage(text) == std::unexpected(ErrorCode::InvalidMessage));
 	}
 }
 
 TEST_CASE("Each side rejects its own messages", "[bad-input]")
 {
-	CHECK(ParseClientMessage(Serialize(ServerMessage{LoggedIn{}})) == std::unexpected(ErrorCode::BadMessage));
-	CHECK(ParseServerMessage(Serialize(ClientMessage{Answer{1}})) == std::unexpected(ErrorCode::BadMessage));
+	CHECK(ParseClientMessage(Serialize(ServerMessage{LoggedIn{}})) == std::unexpected(ErrorCode::InvalidMessage));
+	CHECK(ParseServerMessage(Serialize(ClientMessage{Answer{1}})) == std::unexpected(ErrorCode::InvalidMessage));
 }
 
 TEST_CASE("A login with another protocol version is rejected", "[bad-input]")
 {
 	for (const std::string& text : std::vector<std::string>{
-		R"({"type":"login","name":"Ana"})",
-		R"({"type":"login","name":"Ana","version":0})",
-		R"({"type":"login","name":"Ana","version":2})",
-		R"({"type":"login","name":"Ana","version":"1"})",
+		MessageText(Login::kType, {{keys::kName, Quoted("Ana")}}),
+		MessageText(Login::kType, {{keys::kName, Quoted("Ana")}, {keys::kVersion, std::to_string(kVersion - 1)}}),
+		MessageText(Login::kType, {{keys::kName, Quoted("Ana")}, {keys::kVersion, std::to_string(kVersion + 1)}}),
+		MessageText(Login::kType, {{keys::kName, Quoted("Ana")}, {keys::kVersion, Quoted(std::to_string(kVersion))}}),
 	})
 	{
 		CAPTURE(text);
@@ -86,7 +87,7 @@ TEST_CASE("Names have a limit", "[bad-input]")
 	CHECK(ParseClientMessage(LoginText(std::string(kMaxNameBytes, 'a'))));
 	CHECK(ParseClientMessage(LoginText(std::string(kMaxNameBytes + 1, 'a'))) == std::unexpected(ErrorCode::BadName));
 	CHECK(ParseClientMessage(LoginText("")) == std::unexpected(ErrorCode::BadName));
-	CHECK(ParseClientMessage(R"({"type":"login","version":1})") == std::unexpected(ErrorCode::BadName));
+	CHECK(ParseClientMessage(MessageText(Login::kType, {{keys::kVersion, std::to_string(kVersion)}})) == std::unexpected(ErrorCode::BadName));
 	// The longest name still fits when every character has to be escaped.
 	CHECK(ParseClientMessage(LoginText(std::string(kMaxNameBytes, '\x01'))));
 }
@@ -94,17 +95,17 @@ TEST_CASE("Names have a limit", "[bad-input]")
 // The old code copied messages into a fixed buffer without checking the size.
 TEST_CASE("The parser rejects oversized messages", "[bad-input]")
 {
-	const std::string answer = R"({"type":"answer","option":1})";
+	const std::string answer = MessageText(Answer::kType, {{keys::kOption, "1"}});
 	const auto padded = [&](std::size_t size) { return answer + std::string(size - answer.size(), ' '); };
 
 	CHECK(ParseClientMessage(padded(kMaxClientMessageBytes)));
-	CHECK(ParseClientMessage(padded(kMaxClientMessageBytes + 1)) == std::unexpected(ErrorCode::BadMessage));
-	CHECK(ParseServerMessage(std::string(10'000'000, '[')) == std::unexpected(ErrorCode::BadMessage));
+	CHECK(ParseClientMessage(padded(kMaxClientMessageBytes + 1)) == std::unexpected(ErrorCode::InvalidMessage));
+	CHECK(ParseServerMessage(std::string(10'000'000, '[')) == std::unexpected(ErrorCode::InvalidMessage));
 }
 
 TEST_CASE("Deep nesting is rejected", "[bad-input]")
 {
-	CHECK(ParseClientMessage(std::string(kMaxClientMessageBytes, '[')) == std::unexpected(ErrorCode::BadMessage));
+	CHECK(ParseClientMessage(std::string(kMaxClientMessageBytes, '[')) == std::unexpected(ErrorCode::InvalidMessage));
 }
 
 // Damages valid messages at random. Whatever is still accepted has to be a
@@ -114,8 +115,8 @@ TEST_CASE("Damaged messages never confuse the parser", "[bad-input]")
 	const std::vector<std::string> originals{
 		LoginText("Ana"),
 		Serialize(ClientMessage{Answer{2}}),
-		Serialize(ServerMessage{GameStarted{{"Ana"}, "2 + 2?", {"3", "4", "5", "6"}}}),
-		Serialize(ServerMessage{OpponentLeft{"Ana"}}),
+		Serialize(ServerMessage{GameStarted{.opponents = {"Ana"}, .question = "2 + 2?", .options = {"3", "4", "5", "6"}}}),
+		Serialize(ServerMessage{OpponentForfeit{"Ana"}}),
 		Serialize(ServerMessage{KeepAlive{}}),
 		Serialize(ServerMessage{Error{ErrorCode::NotInGame}}),
 	};

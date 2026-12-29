@@ -12,7 +12,7 @@ Q_IMPORT_QML_PLUGIN(QuizPlugin)
 
 namespace
 {
-	QQuickItem* FindIn(QQuickItem* parent, const std::function<bool(const QQuickItem&)>& condition)
+	[[nodiscard]] QQuickItem* FindIn(QQuickItem* parent, const std::function<bool(const QQuickItem&)>& condition)
 	{
 		// isVisible() is false for everything on a hidden page.
 		if (!parent->isVisible() || parent->opacity() == 0)
@@ -33,7 +33,7 @@ namespace
 		return nullptr;
 	}
 
-	bool IsButton(const QQuickItem& item, const QString& text)
+	[[nodiscard]] bool IsButton(const QQuickItem& item, const QString& text)
 	{
 		return item.inherits("QQuickAbstractButton") && item.property("text").toString() == text;
 	}

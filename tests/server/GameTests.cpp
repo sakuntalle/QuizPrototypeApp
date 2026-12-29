@@ -13,9 +13,9 @@ using namespace quiz::protocol;
 
 namespace
 {
-	ServerMessage Game(std::vector<std::string> opponents)
+	[[nodiscard]] ServerMessage Game(std::vector<std::string> opponents)
 	{
-		return GameStarted{std::move(opponents), kQuestion.text, kQuestion.options};
+		return GameStarted{.opponents = std::move(opponents), .question = kQuestion.text, .options = kQuestion.options};
 	}
 }
 
@@ -56,7 +56,7 @@ TEST_CASE("The opponent is told when a player leaves", "[server-game]")
 		CHECK(bogdan.Receive() == Game({"Ana"}));
 
 		politely ? bogdan.Close() : bogdan.Drop();
-		CHECK(ana.Receive() == ServerMessage{OpponentLeft{"Bogdan"}});
+		CHECK(ana.Receive() == ServerMessage{OpponentForfeit{"Bogdan"}});
 		ana.Close();
 	}
 }
@@ -78,7 +78,7 @@ TEST_CASE("A player who left is not matched", "[server-game]")
 		CHECK(ana.Receive() == Game({"Bogdan"}));
 		CHECK(bogdan.Receive() == Game({"Ana"}));
 		ana.Close();
-		CHECK(bogdan.Receive() == ServerMessage{OpponentLeft{"Ana"}});
+		CHECK(bogdan.Receive() == ServerMessage{OpponentForfeit{"Ana"}});
 		bogdan.Close();
 	}
 }

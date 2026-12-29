@@ -27,7 +27,7 @@ namespace quiz
 		struct Settings
 		{
 			boost::asio::ip::address address = boost::asio::ip::address_v4::loopback();
-			std::uint16_t port = 2016; // 0 for any free one
+			std::uint16_t port = protocol::kDefaultPort; // 0 for any free one
 			// For a connected client to log in.
 			std::chrono::milliseconds loginTimeout = std::chrono::seconds(10);
 			// Between two messages that tell a player that the server is still there.

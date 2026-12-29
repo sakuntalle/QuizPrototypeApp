@@ -23,7 +23,7 @@ namespace quiz
 		PlayerId to;
 		protocol::ServerMessage message;
 
-		bool operator==(const Outgoing&) const = default;
+		[[nodiscard]] bool operator==(const Outgoing&) const = default;
 	};
 
 	// The players and games of one server thread. It does no networking: each

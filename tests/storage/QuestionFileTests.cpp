@@ -14,7 +14,7 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace
 {
-	std::expected<std::vector<Question>, std::string> Read(const std::string& text)
+	[[nodiscard]] std::expected<std::vector<Question>, std::string> Read(const std::string& text)
 	{
 		std::istringstream input(text);
 		return quiz::ReadQuestions(input);

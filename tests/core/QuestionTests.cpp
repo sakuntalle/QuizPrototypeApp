@@ -6,10 +6,10 @@ using quiz::Question;
 
 namespace
 {
-	const Question kValid{"What is 2 + 2?", {"3", "4", "5", "6"}, 1};
+	const Question kValid{.text = "What is 2 + 2?", .options = {"3", "4", "5", "6"}, .correctOption = 1};
 
 	template <typename Change>
-	bool IsValidAfter(Change change)
+	[[nodiscard]] bool IsValidAfter(Change change)
 	{
 		Question question = kValid;
 		change(question);

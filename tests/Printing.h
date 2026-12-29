@@ -14,19 +14,19 @@
 template <>
 struct Catch::StringMaker<quiz::protocol::ClientMessage>
 {
-	static std::string convert(const quiz::protocol::ClientMessage& message) { return quiz::protocol::Serialize(message); }
+	[[nodiscard]] static std::string convert(const quiz::protocol::ClientMessage& message) { return quiz::protocol::Serialize(message); }
 };
 
 template <>
 struct Catch::StringMaker<quiz::protocol::ServerMessage>
 {
-	static std::string convert(const quiz::protocol::ServerMessage& message) { return quiz::protocol::Serialize(message); }
+	[[nodiscard]] static std::string convert(const quiz::protocol::ServerMessage& message) { return quiz::protocol::Serialize(message); }
 };
 
 template <>
 struct Catch::StringMaker<quiz::protocol::ErrorCode>
 {
-	static std::string convert(quiz::protocol::ErrorCode code)
+	[[nodiscard]] static std::string convert(quiz::protocol::ErrorCode code)
 	{
 		return quiz::protocol::Serialize(quiz::protocol::ServerMessage{quiz::protocol::Error{code}});
 	}
@@ -35,7 +35,7 @@ struct Catch::StringMaker<quiz::protocol::ErrorCode>
 template <typename Error>
 struct Catch::StringMaker<std::unexpected<Error>>
 {
-	static std::string convert(const std::unexpected<Error>& unexpected)
+	[[nodiscard]] static std::string convert(const std::unexpected<Error>& unexpected)
 	{
 		return "error " + Catch::Detail::stringify(unexpected.error());
 	}
@@ -44,7 +44,7 @@ struct Catch::StringMaker<std::unexpected<Error>>
 template <typename Value, typename Error>
 struct Catch::StringMaker<std::expected<Value, Error>>
 {
-	static std::string convert(const std::expected<Value, Error>& expected)
+	[[nodiscard]] static std::string convert(const std::expected<Value, Error>& expected)
 	{
 		if (!expected)
 		{

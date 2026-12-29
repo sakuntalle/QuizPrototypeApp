@@ -1,10 +1,20 @@
 #include "ServerProcess.h"
 
+#include "server/Options.h"
+
 #include <QFile>
 #include <QRegularExpression>
 #include <QTest>
 
 #include <stdexcept>
+
+namespace
+{
+	[[nodiscard]] QString Name(std::string_view option)
+	{
+		return QString::fromUtf8(option.data(), static_cast<qsizetype>(option.size()));
+	}
+}
 
 ServerProcess::ServerProcess()
 {
@@ -26,13 +36,13 @@ void ServerProcess::Start()
 {
 	m_process.setProcessChannelMode(QProcess::MergedChannels);
 	QStringList arguments = {
-		"--port", m_port,
-		"--database", m_folder.filePath("quiz.db"),
-		"--import-questions", m_folder.filePath("questions.txt"),
+		Name(quiz::Options::kPort), m_port,
+		Name(quiz::Options::kDatabase), m_folder.filePath("quiz.db"),
+		Name(quiz::Options::kImportQuestions), m_folder.filePath("questions.txt"),
 	};
 	if (*QUIZ_WEB_CLIENT != '\0')
 	{
-		arguments << "--web-client" << QUIZ_WEB_CLIENT;
+		arguments << Name(quiz::Options::kWebClient) << QUIZ_WEB_CLIENT;
 	}
 	m_process.start(QUIZ_SERVER_PROGRAM, arguments);
 

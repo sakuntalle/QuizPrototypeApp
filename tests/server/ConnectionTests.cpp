@@ -1,5 +1,6 @@
 #include "RunningServer.h"
 #include "TestClient.h"
+#include "tests/MessageText.h"
 #include "tests/Printing.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -24,12 +25,12 @@ namespace
 	{
 		TestClient ana(server.Port(), "Ana");
 		TestClient bogdan(server.Port(), "Bogdan");
-		CHECK(ana.Receive() == ServerMessage{GameStarted{{"Bogdan"}, kQuestion.text, kQuestion.options}});
+		CHECK(ana.Receive() == ServerMessage{GameStarted{.opponents = {"Bogdan"}, .question = kQuestion.text, .options = kQuestion.options}});
 	}
 
 	// Sends bytes without speaking WebSocket, and returns all that comes back
 	// until the server closes the connection.
-	std::string SendRaw(const RunningServer& server, const std::string& bytes)
+	[[nodiscard]] std::string SendRaw(const RunningServer& server, const std::string& bytes)
 	{
 		asio::io_context context;
 		asio::ip::tcp::socket socket(context);
@@ -47,7 +48,7 @@ namespace
 		return response;
 	}
 
-	quiz::GameServer::Settings WithShortTimeouts()
+	[[nodiscard]] quiz::GameServer::Settings WithShortTimeouts()
 	{
 		return {.loginTimeout = 200ms, .keepAlive = 100ms, .timeouts = {.handshake = 200ms, .idle = 400ms}};
 	}
@@ -56,12 +57,12 @@ namespace
 TEST_CASE("The server rejects garbage", "[connection]")
 {
 	RunningServer server;
-	for (const std::string text : {"garbage", "", "{}", R"({"type":"answer","option":4})"})
+	for (const std::string& text : {std::string("garbage"), std::string(), std::string("{}"), MessageText(Answer::kType, {{keys::kOption, "4"}})})
 	{
 		CAPTURE(text);
 		TestClient client(server.Port());
 		client.SendText(text);
-		CHECK(client.Receive() == ServerMessage{Error{ErrorCode::BadMessage}});
+		CHECK(client.Receive() == ServerMessage{Error{ErrorCode::InvalidMessage}});
 		CHECK(client.WaitForClose() == CloseCode::policy_error);
 	}
 	ExpectStillWorks(server);
@@ -72,7 +73,7 @@ TEST_CASE("The server rejects binary messages", "[connection]")
 	RunningServer server;
 	TestClient client(server.Port());
 	client.SendBinary(Serialize(ClientMessage{Login{"Ana"}}));
-	CHECK(client.Receive() == ServerMessage{Error{ErrorCode::BadMessage}});
+	CHECK(client.Receive() == ServerMessage{Error{ErrorCode::InvalidMessage}});
 	CHECK(client.WaitForClose() == CloseCode::policy_error);
 }
 
@@ -89,7 +90,7 @@ TEST_CASE("The server rejects clients of another version", "[connection]")
 {
 	RunningServer server;
 	TestClient client(server.Port());
-	client.SendText(R"({"type":"login","version":2,"name":"Ana"})");
+	client.SendText(MessageText(Login::kType, {{keys::kVersion, std::to_string(kVersion + 1)}, {keys::kName, Quoted("Ana")}}));
 	CHECK(client.Receive() == ServerMessage{Error{ErrorCode::UnsupportedVersion}});
 	CHECK(client.WaitForClose() == CloseCode::policy_error);
 }
@@ -115,7 +116,7 @@ TEST_CASE("The server rejects messages in the wrong order", "[connection]")
 	client.Send(Answer{1});
 	CHECK(client.Receive() == ServerMessage{Error{ErrorCode::NotInGame}});
 	client.Send(Login{"Ana"});
-	CHECK(client.Receive() == ServerMessage{Error{ErrorCode::BadMessage}});
+	CHECK(client.Receive() == ServerMessage{Error{ErrorCode::InvalidMessage}});
 	CHECK(client.WaitForClose() == CloseCode::policy_error);
 	ExpectStillWorks(server);
 }
@@ -152,7 +153,7 @@ TEST_CASE("A connection stays open while a player waits", "[connection]")
 		TestClient bogdan(server.Port(), "Bogdan");
 		std::ignore = bogdan.Receive();
 	});
-	CHECK(ana.Receive() == ServerMessage{GameStarted{{"Bogdan"}, kQuestion.text, kQuestion.options}});
+	CHECK(ana.Receive() == ServerMessage{GameStarted{.opponents = {"Bogdan"}, .question = kQuestion.text, .options = kQuestion.options}});
 }
 
 // Like a laptop that went to sleep: connected, but it answers nothing.
@@ -161,8 +162,8 @@ TEST_CASE("A connection is closed when a player stops responding", "[connection]
 	RunningServer server(WithShortTimeouts());
 	TestClient silent(server.Port(), "Silent");
 	TestClient ana(server.Port(), "Ana");
-	CHECK(ana.Receive() == ServerMessage{GameStarted{{"Silent"}, kQuestion.text, kQuestion.options}});
-	CHECK(ana.Receive() == ServerMessage{OpponentLeft{"Silent"}});
+	CHECK(ana.Receive() == ServerMessage{GameStarted{.opponents = {"Silent"}, .question = kQuestion.text, .options = kQuestion.options}});
+	CHECK(ana.Receive() == ServerMessage{OpponentForfeit{"Silent"}});
 }
 
 TEST_CASE("Players are told regularly that the server is still there", "[connection]")
