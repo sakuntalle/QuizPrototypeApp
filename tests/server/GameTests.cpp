@@ -13,7 +13,7 @@ using namespace quiz::protocol;
 
 namespace
 {
-	[[nodiscard]] ServerMessage Game(std::vector<std::string> opponents)
+	[[nodiscard]] ServerMessage GameAgainst(std::vector<std::string> opponents)
 	{
 		return GameStarted{.opponents = std::move(opponents), .question = kQuestion.text, .options = kQuestion.options};
 	}
@@ -24,8 +24,8 @@ TEST_CASE("Two players meet and answer", "[server-game]")
 	RunningServer server;
 	TestClient ana(server.Port(), "Ana");
 	TestClient bogdan(server.Port(), "Bogdan");
-	CHECK(ana.Receive() == Game({"Bogdan"}));
-	CHECK(bogdan.Receive() == Game({"Ana"}));
+	CHECK(ana.Receive() == GameAgainst({"Bogdan"}));
+	CHECK(bogdan.Receive() == GameAgainst({"Ana"}));
 
 	ana.Send(Answer{1});
 	CHECK(ana.Receive() == ServerMessage{AnswerChecked{true}});
@@ -33,7 +33,7 @@ TEST_CASE("Two players meet and answer", "[server-game]")
 	CHECK(bogdan.Receive() == ServerMessage{AnswerChecked{false}});
 }
 
-TEST_CASE("Ten players share a lobby", "[server-game]")
+TEST_CASE("Ten players play one game", "[server-game]")
 {
 	RunningServer server({}, 10);
 	std::vector<std::unique_ptr<TestClient>> players;
@@ -41,8 +41,8 @@ TEST_CASE("Ten players share a lobby", "[server-game]")
 	{
 		players.push_back(std::make_unique<TestClient>(server.Port(), std::to_string(i)));
 	}
-	CHECK(players[0]->Receive() == Game({"1", "2", "3", "4", "5", "6", "7", "8", "9"}));
-	CHECK(players[9]->Receive() == Game({"0", "1", "2", "3", "4", "5", "6", "7", "8"}));
+	CHECK(players[0]->Receive() == GameAgainst({"1", "2", "3", "4", "5", "6", "7", "8", "9"}));
+	CHECK(players[9]->Receive() == GameAgainst({"0", "1", "2", "3", "4", "5", "6", "7", "8"}));
 }
 
 TEST_CASE("The opponent is told when a player leaves", "[server-game]")
@@ -52,8 +52,8 @@ TEST_CASE("The opponent is told when a player leaves", "[server-game]")
 	{
 		TestClient ana(server.Port(), "Ana");
 		TestClient bogdan(server.Port(), "Bogdan");
-		CHECK(ana.Receive() == Game({"Bogdan"}));
-		CHECK(bogdan.Receive() == Game({"Ana"}));
+		CHECK(ana.Receive() == GameAgainst({"Bogdan"}));
+		CHECK(bogdan.Receive() == GameAgainst({"Ana"}));
 
 		politely ? bogdan.Close() : bogdan.Drop();
 		CHECK(ana.Receive() == ServerMessage{OpponentForfeit{"Bogdan"}});
@@ -75,8 +75,8 @@ TEST_CASE("A player who left is not matched", "[server-game]")
 
 		TestClient ana(server.Port(), "Ana");
 		TestClient bogdan(server.Port(), "Bogdan");
-		CHECK(ana.Receive() == Game({"Bogdan"}));
-		CHECK(bogdan.Receive() == Game({"Ana"}));
+		CHECK(ana.Receive() == GameAgainst({"Bogdan"}));
+		CHECK(bogdan.Receive() == GameAgainst({"Ana"}));
 		ana.Close();
 		CHECK(bogdan.Receive() == ServerMessage{OpponentForfeit{"Ana"}});
 		bogdan.Close();
@@ -95,7 +95,7 @@ TEST_CASE("Many players play at the same time", "[server-game]")
 	for (int i = 0; i < 200; ++i)
 	{
 		// Neighbours play together: 0 and 1, 2 and 3, ...
-		CHECK(players[i]->Receive() == Game({std::to_string(i ^ 1)}));
+		CHECK(players[i]->Receive() == GameAgainst({std::to_string(i ^ 1)}));
 		players[i]->Send(Answer{1});
 	}
 	for (const auto& player : players)

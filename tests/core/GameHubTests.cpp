@@ -35,12 +35,12 @@ namespace
 
 	const Question kQuestion{.text = "What is 2 + 2?", .options = {"3", "4", "5", "6"}, .correctOption = 1};
 
-	GameHub MakeHub(std::size_t playersPerLobby = 2, std::vector<Question> questions = {kQuestion})
+	GameHub MakeHub(std::size_t playersPerGame = 2, std::vector<Question> questions = {kQuestion})
 	{
-		return GameHub::Create(std::move(questions), {.playersPerLobby = playersPerLobby, .seed = 2016}).value();
+		return GameHub::Create(std::move(questions), {.playersPerGame = playersPerGame, .seed = 2016}).value();
 	}
 
-	[[nodiscard]] GameStarted Game(std::vector<std::string> opponents)
+	[[nodiscard]] GameStarted GameAgainst(std::vector<std::string> opponents)
 	{
 		return {.opponents = std::move(opponents), .question = kQuestion.text, .options = kQuestion.options};
 	}
@@ -51,7 +51,7 @@ TEST_CASE("The first player waits", "[game-hub]")
 	GameHub hub = MakeHub();
 	const auto [ana, messages] = hub.Join("Ana");
 	CHECK(messages == Messages{Outgoing{.to = ana, .message = LoggedIn{}}});
-	CHECK(hub.LobbyCount() == 0);
+	CHECK(hub.GameCount() == 0);
 }
 
 TEST_CASE("The second player starts a game", "[game-hub]")
@@ -61,9 +61,9 @@ TEST_CASE("The second player starts a game", "[game-hub]")
 	const auto [bogdan, messages] = hub.Join("Bogdan");
 	CHECK(messages == Messages{
 		Outgoing{.to = bogdan, .message = LoggedIn{}},
-		Outgoing{.to = ana, .message = Game({"Bogdan"})},
-		Outgoing{.to = bogdan, .message = Game({"Ana"})}});
-	CHECK(hub.LobbyCount() == 1);
+		Outgoing{.to = ana, .message = GameAgainst({"Bogdan"})},
+		Outgoing{.to = bogdan, .message = GameAgainst({"Ana"})}});
+	CHECK(hub.GameCount() == 1);
 }
 
 TEST_CASE("Only the answering player is told if they are right", "[game-hub]")
@@ -86,18 +86,18 @@ TEST_CASE("Answers outside a game are rejected", "[game-hub]")
 	CHECK(hub.Answer(stranger, 1) == Messages{Outgoing{.to = stranger, .message = Error{ErrorCode::NotInGame}}});
 }
 
-TEST_CASE("A lobby can have more than two players", "[game-hub]")
+TEST_CASE("A game can have more than two players", "[game-hub]")
 {
 	GameHub hub = MakeHub(3);
 	const PlayerId ana = hub.Join("Ana").player;
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	CHECK(hub.LobbyCount() == 0);
+	CHECK(hub.GameCount() == 0);
 	const auto [corina, messages] = hub.Join("Corina");
 	CHECK(messages == Messages{
 		Outgoing{.to = corina, .message = LoggedIn{}},
-		Outgoing{.to = ana, .message = Game({"Bogdan", "Corina"})},
-		Outgoing{.to = bogdan, .message = Game({"Ana", "Corina"})},
-		Outgoing{.to = corina, .message = Game({"Ana", "Bogdan"})}});
+		Outgoing{.to = ana, .message = GameAgainst({"Bogdan", "Corina"})},
+		Outgoing{.to = bogdan, .message = GameAgainst({"Ana", "Corina"})},
+		Outgoing{.to = corina, .message = GameAgainst({"Ana", "Bogdan"})}});
 }
 
 // The old server left the other player waiting without a word.
@@ -119,12 +119,12 @@ TEST_CASE("Players who left are not matched", "[game-hub]")
 	GameHub hub = MakeHub();
 	CHECK(hub.Leave(hub.Join("Ana").player) == Messages{});
 	const PlayerId bogdan = hub.Join("Bogdan").player;
-	CHECK(hub.LobbyCount() == 0);
+	CHECK(hub.GameCount() == 0);
 	const auto [corina, messages] = hub.Join("Corina");
 	CHECK(messages == Messages{
 		Outgoing{.to = corina, .message = LoggedIn{}},
-		Outgoing{.to = bogdan, .message = Game({"Corina"})},
-		Outgoing{.to = corina, .message = Game({"Bogdan"})}});
+		Outgoing{.to = bogdan, .message = GameAgainst({"Corina"})},
+		Outgoing{.to = corina, .message = GameAgainst({"Bogdan"})}});
 }
 
 TEST_CASE("Leaving twice does nothing", "[game-hub]")
@@ -145,8 +145,8 @@ TEST_CASE("Players may share a name", "[game-hub]")
 	CHECK(first != second);
 	CHECK(messages == Messages{
 		Outgoing{.to = second, .message = LoggedIn{}},
-		Outgoing{.to = first, .message = Game({"Ana"})},
-		Outgoing{.to = second, .message = Game({"Ana"})}});
+		Outgoing{.to = first, .message = GameAgainst({"Ana"})},
+		Outgoing{.to = second, .message = GameAgainst({"Ana"})}});
 }
 
 TEST_CASE("Every question gets picked", "[game-hub]")
@@ -174,15 +174,15 @@ TEST_CASE("The largest game fits in a message", "[game-hub]")
 {
 	// Control characters take six bytes each in JSON, the worst case.
 	const std::string option(Question::kMaxOptionBytes, '\x01');
-	GameHub hub = MakeHub(Lobby::kMaxPlayers,
+	GameHub hub = MakeHub(Game::kMaxPlayers,
 		{{.text = std::string(Question::kMaxTextBytes, '\x01'), .options = {option, option, option, option}, .correctOption = 0}});
 
 	std::vector<Outgoing> messages;
-	for (std::size_t player = 0; player < Lobby::kMaxPlayers; ++player)
+	for (std::size_t player = 0; player < Game::kMaxPlayers; ++player)
 	{
 		messages = hub.Join(std::string(protocol::kMaxNameBytes, '\x01')).messages;
 	}
-	REQUIRE(messages.size() == Lobby::kMaxPlayers + 1);
+	REQUIRE(messages.size() == Game::kMaxPlayers + 1);
 	CHECK(protocol::ParseServerMessage(protocol::Serialize(messages.back().message)) == messages.back().message);
 }
 
@@ -210,13 +210,13 @@ TEST_CASE("Nothing is left behind when everyone has gone", "[game-hub]")
 		std::ignore = hub.Leave(player);
 	}
 	CHECK(hub.PlayerCount() == 0);
-	CHECK(hub.LobbyCount() == 0);
+	CHECK(hub.GameCount() == 0);
 }
 
 TEST_CASE("Unusable questions and settings are refused", "[game-hub]")
 {
 	CHECK_THAT(GameHub::Create({}, {}).error(), ContainsSubstring("no questions"));
 	CHECK_THAT(GameHub::Create({kQuestion, Question{.text = "Broken?", .options = {}, .correctOption = 0}}, {}).error(), ContainsSubstring("question 2"));
-	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 1}).error(), ContainsSubstring("not 1"));
-	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerLobby = 11}).error(), ContainsSubstring("not 11"));
+	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerGame = 1}).error(), ContainsSubstring("not 1"));
+	CHECK_THAT(GameHub::Create({kQuestion}, {.playersPerGame = 11}).error(), ContainsSubstring("not 11"));
 }
