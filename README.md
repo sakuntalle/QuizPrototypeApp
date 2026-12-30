@@ -68,6 +68,7 @@ This repository contains no third-party code. The build downloads these:
 | [Qt](https://www.qt.io/) 6.12.1, for the client | LGPLv3 (GPLv3 for web builds) |
 | [Emscripten](https://emscripten.org/) 5.0.5, for building the web client | MIT License and University of Illinois/NCSA License |
 | [SQLite](https://www.sqlite.org/) 3.55.0 | Public domain |
+| [CLI11](https://github.com/CLIUtils/CLI11) 2.7.2 | BSD 3-Clause |
 | [Catch2](https://github.com/catchorg/Catch2) 3.16.1, for the tests | Boost Software License 1.0 |
 | [Python](https://github.com/astral-sh/python-build-standalone) 3.13.18, for building the web client | Python Software Foundation License |
 | [Node.js](https://nodejs.org/) 24.19.0, for building and testing the web client | MIT License |

@@ -57,6 +57,7 @@ guide, because an ordinary terminal doesn't find CMake and the compiler.
 | Python | 3.13.18 | Building the web client; Emscripten needs it |
 | Boost | 1.92.0 | The server and both clients |
 | SQLite | 3.55.0 | The server |
+| CLI11 | 2.7.2 | The options of the server |
 | Catch2 | 3.16.1 | The tests |
 | Node.js | 24.19.0 | Building the web client, and its tests |
 | Playwright, with Chromium and WebKit | 1.66.1 | The tests of the web client |

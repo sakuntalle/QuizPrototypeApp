@@ -5,6 +5,7 @@
 #include "storage/QuestionFile.h"
 #include "storage/SqliteQuestionStore.h"
 
+#include <CLI/CLI.hpp>
 #include <boost/asio.hpp>
 
 #include <chrono>
@@ -18,7 +19,6 @@
 #include <fstream>
 #include <memory>
 #include <print>
-#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -137,19 +137,11 @@ namespace
 int main(int argc, char* argv[])
 try
 {
-	const std::span<const char* const> arguments(argv, static_cast<std::size_t>(argc));
-	const auto options = quiz::Options::Parse(arguments.subspan(1));
-	if (!options)
-	{
-		std::println(stderr, "quiz_server: {}\n\n{}", options.error(), quiz::Options::Help());
-		return 2;
-	}
-	if (options->help)
-	{
-		std::print("{}", quiz::Options::Help());
-		return 0;
-	}
-	if (const auto result = Run(*options); !result)
+	quiz::Options options;
+	CLI::App commandLine;
+	options.AddTo(commandLine);
+	CLI11_PARSE(commandLine, argc, argv); // returns after a mistake, and after --help
+	if (const auto result = Run(options); !result)
 	{
 		std::println(stderr, "quiz_server: {}", result.error());
 		return 1;
