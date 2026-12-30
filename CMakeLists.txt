@@ -3,7 +3,7 @@
 #   cmake --workflow --preset desktop-binaries-debug
 #   ctest --preset desktop-binaries-debug
 #
-# The first configure downloads Qt, Boost, SQLite and Catch2 (see
+# The first configure downloads Qt, Boost, SQLite, CLI11 and Catch2 (see
 # cmake/QuizDownloads.cmake).
 
 cmake_minimum_required(VERSION 3.25)

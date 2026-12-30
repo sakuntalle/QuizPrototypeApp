@@ -21,6 +21,11 @@ if(NOT EMSCRIPTEN)
     target_include_directories(quiz_sqlite SYSTEM PUBLIC "${QUIZ_SQLITE_DIR}")
     target_compile_definitions(quiz_sqlite PRIVATE SQLITE_OMIT_LOAD_EXTENSION SQLITE_DQS=0)
     target_link_libraries(quiz_sqlite PRIVATE Threads::Threads)
+
+    # CLI11, headers only.
+    quiz_fetch_cli11(QUIZ_CLI11_DIR)
+    add_library(quiz_cli11 INTERFACE)
+    target_include_directories(quiz_cli11 SYSTEM INTERFACE "${QUIZ_CLI11_DIR}/include")
 endif()
 
 if(QUIZ_BUILD_TESTS)

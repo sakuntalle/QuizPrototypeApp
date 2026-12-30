@@ -1,9 +1,11 @@
 #include "server/Options.h"
 #include "tests/Printing.h"
 
+#include <CLI/CLI.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <expected>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,15 +15,28 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace
 {
-	// All of these are literals, so they end with a zero, as main() gets them.
+	// Takes the arguments without the program name. Returns the message on an error.
 	[[nodiscard]] std::expected<Options, std::string> Parse(const std::vector<std::string_view>& arguments)
 	{
-		std::vector<const char*> pointers;
+		// All of these are literals, so they end with a zero, as main() gets them.
+		std::vector<const char*> pointers{"quiz_server"};
 		for (const std::string_view argument : arguments)
 		{
 			pointers.push_back(argument.data());
 		}
-		return Options::Parse(pointers);
+
+		Options options;
+		CLI::App commandLine;
+		options.AddTo(commandLine);
+		try
+		{
+			commandLine.parse(static_cast<int>(pointers.size()), pointers.data());
+		}
+		catch (const CLI::ParseError& error)
+		{
+			return std::unexpected(error.what());
+		}
+		return options;
 	}
 }
 
@@ -34,7 +49,6 @@ TEST_CASE("The options of the server have defaults", "[options]")
 	CHECK(options->database == "quiz.db");
 	CHECK(options->importQuestions == std::nullopt);
 	CHECK(options->webClient == std::nullopt);
-	CHECK_FALSE(options->help);
 }
 
 TEST_CASE("The options of the server can all be set", "[options]")
@@ -44,34 +58,47 @@ TEST_CASE("The options of the server can all be set", "[options]")
 		Options::kPort, "0",
 		Options::kDatabase, "a b.db",
 		Options::kImportQuestions, "q.txt",
-		Options::kWebClient, "site",
-		Options::kHelp,
+		Options::kWebClient, "my site",
 	});
 	REQUIRE(options);
 	CHECK(options->address == "::1");
 	CHECK(options->port == 0);
 	CHECK(options->database == "a b.db");
 	CHECK(options->importQuestions == "q.txt");
-	CHECK(options->webClient == "site");
-	CHECK(options->help);
+	CHECK(options->webClient == "my site");
 }
 
 TEST_CASE("Mistakes in the options of the server are explained", "[options]")
 {
-	CHECK_THAT(Parse({"--prot", "1"}).error(), ContainsSubstring("unknown option --prot"));
-	CHECK_THAT(Parse({Options::kPort}).error(), ContainsSubstring(std::string(Options::kPort) + " needs a value"));
-	for (const char* port : {"", "x", "80x", "-1", "65536"})
+	const auto checkMistake = [](const std::vector<std::string_view>& arguments)
 	{
-		CAPTURE(port);
-		CHECK_THAT(Parse({Options::kPort, port}).error(), ContainsSubstring("not a port number"));
+		CAPTURE(std::string(arguments.front()), std::string(arguments.back()));
+		const auto options = Parse(arguments);
+		REQUIRE_FALSE(options);
+		CHECK_THAT(options.error(), ContainsSubstring(std::string(arguments.front())));
+	};
+	checkMistake({"--prot", "1"});
+	checkMistake({"stray"});
+	for (const std::string_view port : {"", "x", "80x", "-1", "65536"})
+	{
+		checkMistake({Options::kPort, port});
+	}
+	for (const std::string_view name : {Options::kAddress, Options::kPort, Options::kDatabase,
+		Options::kImportQuestions, Options::kWebClient})
+	{
+		checkMistake({name});
+		checkMistake({name, ""});
 	}
 }
 
 TEST_CASE("The help explains every option of the server", "[options]")
 {
+	Options options;
+	CLI::App commandLine;
+	options.AddTo(commandLine);
 	for (const std::string_view name : {Options::kAddress, Options::kPort, Options::kDatabase,
-		Options::kImportQuestions, Options::kWebClient, Options::kHelp})
+		Options::kImportQuestions, Options::kWebClient})
 	{
-		CHECK_THAT(Options::Help(), ContainsSubstring("  " + std::string(name) + " "));
+		CHECK_THAT(commandLine.help(), ContainsSubstring("  " + std::string(name) + " "));
 	}
 }

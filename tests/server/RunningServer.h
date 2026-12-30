@@ -15,9 +15,9 @@ inline const quiz::Question kQuestion{.text = "What is 2 + 2?", .options = {"3",
 class RunningServer
 {
 public:
-	explicit RunningServer(quiz::GameServer::Settings settings = {}, std::size_t playersPerLobby = 2)
+	explicit RunningServer(quiz::GameServer::Settings settings = {}, std::size_t playersPerGame = 2)
 		: m_server(m_context.get_executor(),
-			quiz::GameHub::Create({kQuestion}, {.playersPerLobby = playersPerLobby, .seed = 2016}).value(),
+			quiz::GameHub::Create({kQuestion}, {.playersPerGame = playersPerGame, .seed = 2016}).value(),
 			OnAnyPort(settings))
 		, m_port(m_server.Start().value())
 		, m_thread([this] { m_context.run(); })

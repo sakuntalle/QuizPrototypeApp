@@ -89,6 +89,14 @@ function(quiz_fetch_sqlite out_var)
     set(${out_var} "${folder}/sqlite-amalgamation-3550000" PARENT_SCOPE)
 endfunction()
 
+function(quiz_fetch_cli11 out_var)
+    set(folder "${QUIZ_DEPS_DIR}/cli11")
+    quiz_add_archive("${folder}" 0cb0ef44c4c7129ea972505ee81e6d09c71b2e7fe59ca3a13c47d8a994d682b2
+        "https://github.com/CLIUtils/CLI11/releases/download/v2.7.2/CLI11-2.7.2-Source.tar.gz")
+    quiz_fetch("CLI11 2.7.2" "${folder}")
+    set(${out_var} "${folder}/CLI11-2.7.2-Source" PARENT_SCOPE)
+endfunction()
+
 function(quiz_fetch_catch2 out_var)
     set(folder "${QUIZ_DEPS_DIR}/catch2")
     quiz_add_archive("${folder}" d16bd1b8b2364918bd472cb216394acb93bde6784890df0d91bccfb3f28d777d

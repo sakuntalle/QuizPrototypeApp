@@ -1,7 +1,7 @@
 #pragma once
 
+#include "core/Game.h"
 #include "core/Ids.h"
-#include "core/Lobby.h"
 #include "core/Matchmaker.h"
 #include "core/Question.h"
 #include "protocol/Messages.h"
@@ -26,14 +26,23 @@ namespace quiz
 		[[nodiscard]] bool operator==(const Outgoing&) const = default;
 	};
 
-	// The players and games of one server thread. It does no networking: each
-	// call returns the messages to send. Not safe to use from several threads.
+	// Keeps track of all the players and all the running games. The server has one
+	// GameHub, which has:
+	//
+	//   one Matchmaker   the players who are waiting for a game
+	//   many Games       the ones that are running
+	//
+	// A new player waits in the Matchmaker. Once enough are waiting, they get a
+	// Game with one question, and stay in it until they disconnect.
+	//
+	// It does no networking: each call returns the messages to send. Not safe to
+	// use from several threads.
 	class GameHub
 	{
 	public:
 		struct Settings
 		{
-			std::size_t playersPerLobby = Lobby::kMinPlayers;
+			std::size_t playersPerGame = Game::kMinPlayers;
 			// The same seed picks the same questions, which tests rely on.
 			std::uint64_t seed = std::random_device{}();
 		};
@@ -56,13 +65,13 @@ namespace quiz
 		[[nodiscard]] std::vector<Outgoing> Leave(PlayerId player);
 
 		[[nodiscard]] std::size_t PlayerCount() const { return m_players.size(); }
-		[[nodiscard]] std::size_t LobbyCount() const { return m_lobbies.size(); }
+		[[nodiscard]] std::size_t GameCount() const { return m_games.size(); }
 
 	private:
 		struct Player
 		{
 			std::string name;
-			std::optional<LobbyId> lobby;
+			std::optional<GameId> game;
 		};
 
 		GameHub(std::vector<std::shared_ptr<const Question>> questions, const Settings& settings);
@@ -70,12 +79,14 @@ namespace quiz
 		void StartGame(std::vector<PlayerId> players, std::vector<Outgoing>& messages);
 		[[nodiscard]] std::shared_ptr<const Question> PickQuestion();
 
+		// Shared with the games, so that they can finish with their question even
+		// after it is removed from here.
 		std::vector<std::shared_ptr<const Question>> m_questions;
 		std::mt19937_64 m_random;
 		Matchmaker m_matchmaker;
 		std::unordered_map<PlayerId, Player> m_players;
-		std::unordered_map<LobbyId, Lobby> m_lobbies;
+		std::unordered_map<GameId, Game> m_games;
 		std::uint64_t m_nextPlayer = 1;
-		std::uint64_t m_nextLobby = 1;
+		std::uint64_t m_nextGame = 1;
 	};
 }

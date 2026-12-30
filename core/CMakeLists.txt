@@ -1,10 +1,10 @@
 # The game itself: no networking, threads, storage or UI.
 add_library(quiz_core STATIC
+    Game.cpp
+    Game.h
     GameHub.cpp
     GameHub.h
     Ids.h
-    Lobby.cpp
-    Lobby.h
     Matchmaker.cpp
     Matchmaker.h
     Question.cpp
