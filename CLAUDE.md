@@ -1,5 +1,11 @@
 # QuizApp
 
+## Documentation
+
+- Keep `docs/architecture.md` up to date with the code: a change to the parts,
+  the messages, the states or the flows that it describes also changes the text
+  and the diagrams there, in the same commit.
+
 ## Third-party code
 
 - Third-party libraries and tools are dependencies of the project: the build

@@ -16,20 +16,21 @@ it was right. A game has one question for now.
 
 Clients and server exchange JSON messages over WebSockets, described in
 [protocol/Messages.h](protocol/Messages.h). The server also sends the web client
-to browsers, on the same port.
+to browsers, on the same port. [docs/architecture.md](docs/architecture.md) shows
+how all of it works, with diagrams.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `core/` | Matchmaking, lobbies and game rules, without networking, storage or UI |
+| `core/` | Matchmaking, games and their rules, without networking, storage or UI |
 | `protocol/` | The messages between the clients and the server |
 | `storage/` | The questions, kept in SQLite |
 | `server/` | The server (Boost.Asio and Boost.Beast) |
 | `client/` | The client (Qt Quick and Qt WebSockets) |
 | `tests/` | Tests of each part, in a folder of the same name; `tests/e2e/` tests the real desktop and web clients, with the same tests for both, and plays whole games against the real server program |
 | `cmake/` | Build scripts, including the one that downloads the dependencies |
-| `docs/` | How to build and run everything |
+| `docs/` | How everything works, and how to build and run it |
 
 ## Building and running
 
